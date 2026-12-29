@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion';
 import { useEffect, useState } from 'react';
 import type { Card } from '../../../server/src/protocol';
-import { PAGE } from '../lib/mode';
+import { ONLINE_URL, PAGE } from '../lib/mode';
 import { createRoom, joinRoom, rejoin, savedSession } from '../lib/net';
 import { disk, saveProfile, toast, useStore } from '../lib/store';
 import { Avatar, Divider } from './ornaments';
@@ -17,7 +17,7 @@ export function Home() {
   const online = useStore((s) => s.online);
   const tables = useStore((s) => s.tables);
   // Invite links end in #ABC123 on the one-page build and /r/ABC123 on the server build.
-  const invited = (PAGE ? location.hash : location.pathname).match(/^(?:#|\/r\/)([A-Za-z0-9]{6})\/?$/)?.[1]?.toUpperCase() ?? '';
+  const invited = ONLINE_URL ? '' : (PAGE ? location.hash : location.pathname).match(/^(?:#|\/r\/)([A-Za-z0-9]{6})\/?$/)?.[1]?.toUpperCase() ?? '';
   const [code, setCode] = useState(invited);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(() => (PAGE ? null : savedSession()));
@@ -68,7 +68,7 @@ export function Home() {
       </div>
 
       <form className="panel mt-7 mb-auto w-full max-w-sm rounded-3xl p-5 lg:mt-auto"
-        onSubmit={(e) => { e.preventDefault(); void (joining ? join() : reachable && run(() => createRoom())); }}>
+        onSubmit={(e) => { e.preventDefault(); void (joining ? join() : !ONLINE_URL && reachable && run(() => createRoom())); }}>
         {saved && (
           <button type="button" className="btn btn-onyx mb-5 w-full" disabled={busy || !connected}
             onClick={async () => {
@@ -98,6 +98,13 @@ export function Home() {
           ))}
         </div>
 
+        {ONLINE_URL ? (
+          <>
+            <a className="btn btn-gold mt-5 min-h-14 w-full text-lg" href={ONLINE_URL} target="_blank" rel="noopener">Play online with friends</a>
+            <p className="mt-2 text-sm leading-snug text-mist">Opens {ONLINE_URL.replace('https://', '')}. Everyone needs to be on that site, and codes from this page don't work there.</p>
+          </>
+        ) : (
+          <>
         <button type="button" className={`btn mt-5 w-full text-lg ${joining || (PAGE && online === 'off') ? 'btn-quiet' : 'btn-gold'}`} disabled={busy || !reachable}
           onClick={() => run(() => createRoom())}>
           {PAGE ? 'Open a table for friends' : 'Open a new table'}
@@ -108,7 +115,10 @@ export function Home() {
             Online tables don't work from a shared link. You need an email invitation from the page's owner. Together in one place? Play on one phone.
           </p>
         )}
-        {PAGE && <button type="button" className={`btn mt-3 w-full text-lg ${online === 'off' && !joining ? 'btn-gold' : 'btn-onyx'}`} onClick={() => setPassOpen(true)}>Play together on one phone</button>}
+          </>
+        )}
+        {PAGE && <button type="button" className={`btn mt-3 w-full text-lg ${!ONLINE_URL && online === 'off' && !joining ? 'btn-gold' : 'btn-onyx'}`} onClick={() => setPassOpen(true)}>Play together on one phone</button>}
+        {!ONLINE_URL && <>
         {tables.length > 0 && (
           <div className="mt-5">
             <h2 className="mb-1 text-mist">Open tables</h2>
@@ -127,6 +137,7 @@ export function Home() {
             value={code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} />
           <button type="button" onClick={join} className={`btn ${joining ? 'btn-gold' : 'btn-onyx'}`} disabled={busy || !reachable}>Join</button>
         </div>
+        </>}
         {PAGE && (
           <fieldset className="mt-6 border-t border-gold/30 pt-4">
             <legend className="sr-only">Play the computer</legend>

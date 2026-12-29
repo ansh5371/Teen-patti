@@ -4,6 +4,8 @@ import { useStore } from './store';
 export const PAGE = import.meta.env.VITE_PAGE === '1';
 /** Where that page lives, for invite links. */
 export const PAGE_URL: string = import.meta.env.VITE_PAGE_URL ?? '';
+/** If set, the one-page build sends people to the server version for online tables. */
+export const ONLINE_URL: string = import.meta.env.VITE_ONLINE_URL ?? '';
 export const SOLO_CODE = 'SOLO';
 export const PASS_CODE = 'PASS';
 /** Nobody else is connected (computer players or one shared phone): no code, invites or chat box. */
