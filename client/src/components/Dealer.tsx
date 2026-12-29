@@ -2,11 +2,11 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 import type { RoomView } from '../../../server/src/protocol';
 import type { TableLayout } from '../lib/layout';
-import { describe, refillLine, winLines, type Line } from '../lib/lines';
+import { describe, refillLine, sideShowClip, winLines, type Line } from '../lib/lines';
 import { onGameEvents } from '../lib/net';
 import { DEAL_GAP } from '../lib/sound';
 import { nextId, useStore } from '../lib/store';
-import { hush, say } from '../lib/voice';
+import { hush, say, spokenFor, warmUp } from '../lib/voice';
 
 type Mood = 'calm' | 'dealing' | 'cheer' | 'smirk';
 
@@ -82,21 +82,25 @@ export function Dealer({ lay }: { lay: TableLayout }) {
   useEffect(() => {
     const timers = new Set<number>();
     const later = (ms: number, fn: () => void) => timers.add(window.setTimeout(fn, ms));
+    warmUp();
+    let busyUntil = 0;
     let topUps: Map<string, number> | null = null;
 
     const next = () => {
       const l = queue.current.shift();
       if (!l) { timer.current = 0; return setLine(null); }
       setLine({ ...l, id: nextId() });
-      if (l.tone !== 'quiet') say(l.text);
-      const reading = l.tone === 'quiet' ? 1600 : 1400 + l.text.length * 55;
+      const speaking = l.clip ? spokenFor(l.clip, l.who) : 0;
+      busyUntil = Date.now() + speaking;
+      if (l.clip) void say(l.clip, l.who);
+      const reading = Math.max(l.tone === 'quiet' ? 1600 : 1500 + l.text.length * 40, speaking + 300);
       // Hurry through small talk when more is waiting, but let the big lines land.
-      const rush = queue.current.length && l.tone !== 'cheer' && l.tone !== 'roast' ? 0.55 : 1;
-      timer.current = window.setTimeout(next, reading * rush);
+      const rush = queue.current.length && l.tone !== 'cheer' && l.tone !== 'roast' ? 0.6 : 1;
+      timer.current = window.setTimeout(next, Math.max(reading * rush, speaking + 120)); // never talk over himself
     };
     const add = (...lines: Line[]) => {
       queue.current.push(...lines);
-      if (queue.current.length > 3) queue.current = queue.current.filter((l) => l.tone !== 'quiet').slice(-3);
+      if (queue.current.length > 3) queue.current = queue.current.filter((l) => l.tone !== 'quiet').slice(-2);
       if (!timer.current && queue.current.length) next();
     };
     const clear = () => { clearTimeout(timer.current); timer.current = 0; queue.current = []; setLine(null); };
@@ -121,12 +125,17 @@ export function Dealer({ lay }: { lay: TableLayout }) {
       }
       topUps = now;
 
-      if (events.some((e) => e.type === 'sideshow')) return clear(); // the face-off tells this part
+      const duel = events.find((e) => e.type === 'sideshow');
+      if (duel?.type === 'sideshow') {
+        clear(); // the face-off shows this part, so he only speaks
+        return void say(sideShowClip(duel.stage, view), duel.stage === 'asked' ? view.players.find((p) => p.id === duel.from)?.name : undefined);
+      }
       if (events.some((e) => e.type === 'deal')) { clear(); deal(view); }
       for (const e of events) { const l = describe(e, view); if (l) add(l); }
       if (events.some((e) => e.type === 'result')) {
         // Wait for the cards to turn over and the pot to be paid before giving it away.
-        later(view.result?.reason === 'last-standing' ? 700 : 1750, () => { queue.current = []; clearTimeout(timer.current); timer.current = 0; add(...winLines(view)); });
+        const reveal = view.result?.reason === 'last-standing' ? 700 : 1750;
+        later(Math.min(3600, Math.max(reveal, busyUntil - Date.now() + 200)), () => { queue.current = []; clearTimeout(timer.current); timer.current = 0; add(...winLines(view)); });
       }
     });
     return () => { off(); clearTimeout(timer.current); timer.current = 0; timers.forEach(clearTimeout); hush(); };

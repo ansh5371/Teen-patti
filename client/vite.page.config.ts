@@ -32,7 +32,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss(), oneFile],
   define: { 'import.meta.env.VITE_PAGE': '"1"', 'import.meta.env.VITE_ONLINE_URL': JSON.stringify(process.env.ONLINE_URL ?? ''), 'import.meta.env.VITE_PAGE_URL': JSON.stringify(process.env.PAGE_URL ?? '') },
   publicDir: false,
-  build: { outDir: 'dist-page', assetsInlineLimit: 1e6, modulePreload: false },
+  build: { outDir: 'dist-page', assetsInlineLimit: 1e7, modulePreload: false },
   resolve: {
     alias: [
       { find: /^\.\/socket$/, replacement: at('src/solo/socket.ts') },

@@ -1,0 +1,85 @@
+{
+  "deal": [
+    { "t": "New hand. Show me some courage. Boot is {b}.", "v": "New hand. Show me some courage." },
+    { "t": "Fresh cards, fresh luck. Boot is {b}.", "v": "Fresh cards, fresh luck." },
+    { "t": "Cards are coming. Sit up straight! Boot is {b}.", "v": "Cards are coming. Sit up straight!" },
+    { "t": "Hands off the table, I am dealing. Boot is {b}.", "v": "Hands off the table. I am dealing." },
+    { "t": "Let us see who is brave tonight. Boot is {b}.", "v": "Let us see who is brave tonight." },
+    { "t": "Another hand, another victim. Boot is {b}.", "v": "Another hand, another victim." }
+  ],
+  "raise": [
+    { "t": "{f} Now we are talking.", "v": "Raising the stakes! Now we are talking." },
+    { "t": "{f} The price goes up.", "v": "The price goes up! I like it." },
+    { "t": "{f} Somebody woke up.", "v": "Raised! Somebody woke up." },
+    { "t": "{f} Hold on to your wallets.", "v": "Hold on to your wallets, ladies and gentlemen!" },
+    { "t": "{f} Big talk. Let us see the cards.", "v": "Big talk! Let us see the cards." }
+  ],
+  "blind": [
+    { "t": "{f} Without even looking!", "v": "Raising it, without even looking!" },
+    { "t": "{f} This is madness. I love it.", "v": "Raising blind! This is madness. I love it." },
+    { "t": "{f} Brave, or foolish?", "v": "Without looking? Brave, or foolish?" }
+  ],
+  "limit": [{ "t": "{f} We are close to the pot limit.", "v": "Careful now. We are close to the pot limit." }],
+  "allin": [
+    { "t": "{f} Every last chip.", "v": "All in! Every last chip." },
+    { "t": "{f} Somebody hold my tea.", "v": "All in! Somebody hold my tea." }
+  ],
+  "show": [
+    { "t": "{f} Cards on the table!", "v": "A show is called. Cards on the table!" },
+    { "t": "{f} Let us see who was lying.", "v": "Show! Let us see who was lying." }
+  ],
+  "two": [
+    { "t": "{f} This is getting personal.", "v": "Only two left. This is getting personal." },
+    { "t": "{f} No friends from here.", "v": "Down to two. No friends from here." }
+  ],
+  "winShow": [
+    { "t": "Congratulations, {n}! {h}, and {a} is all yours.", "v": "Congratulations! What a hand. The pot is all yours." },
+    { "t": "{n}, well played! {h} takes {a}.", "v": "Well played! That is how it is done." },
+    { "t": "{n}! {h} beats them all. Collect your {a}.", "v": "Beautiful cards! Beats them all. Collect your chips." },
+    { "t": "{n} wins {a} with {h}. Take a bow!", "v": "We have a winner! Take a bow." }
+  ],
+  "winFold": [
+    { "t": "{n}, they all ran away! {a} is yours.", "v": "They all ran away! The pot is yours." },
+    { "t": "{n} takes {a} without showing a card. That is style.", "v": "Without showing a single card. Now that is style." },
+    { "t": "Nobody dared! Congratulations, {n}. {a} for you.", "v": "Nobody dared! Congratulations." }
+  ],
+  "streak": [
+    { "t": "{n} again! {k} in a row. Somebody stop this person.", "v": "Again? Somebody please stop this person!" },
+    { "t": "{n} is on fire! {k} straight wins.", "v": "On fire tonight! The rest of you, wake up." }
+  ],
+  "tie": [{ "t": "A tie! {n} share the pot. How romantic.", "v": "A tie! You share the pot. How romantic." }],
+  "roast": [
+    { "t": "{n}, your chips have left you. They asked me not to say where.", "v": "Your chips have left you. They asked me not to say where." },
+    { "t": "{n}, finished already? My tea lasted longer than that stack.", "v": "Finished already? My tea lasted longer than that stack." },
+    { "t": "Zero balance, {n}. That was not a strategy. That was a donation.", "v": "Zero balance! That was not a strategy. That was a donation." },
+    { "t": "{n}, thank you for your generous contribution to everyone else.", "v": "Thank you, for your generous contribution to everyone else." },
+    { "t": "{n} played like a king, and lost like a sponsor.", "v": "You played like a king, and lost like a sponsor." },
+    { "t": "Oh, {n}. I have seen snow last longer in Rajasthan.", "v": "Oh dear. I have seen snow last longer in the desert." },
+    { "t": "Good news, {n}. You cannot lose any more.", "v": "I have good news. You cannot lose any more." },
+    { "t": "{n}, even my grandmother folds better than that. And she is asleep.", "v": "Even my grandmother folds better than that. And she is asleep." },
+    { "t": "Lights out, {n}! Your wallet has filed a complaint.", "v": "Lights out! Your wallet has filed a complaint." }
+  ],
+  "refill": [
+    { "t": "{n} is back for more chips. Bold. Not wise, but bold.", "v": "Back for more chips? Bold. Not wise. But bold." },
+    { "t": "More chips for {n}! The table thanks you in advance.", "v": "More chips! The table thanks you in advance." },
+    { "t": "{n} buys again. Hope is a beautiful thing.", "v": "Buying again? Hope is a beautiful thing." }
+  ],
+  "again": [
+    { "t": "{n}, refill number {k}. Shall I open a monthly plan?", "v": "Another refill? Shall I open a monthly plan?" },
+    { "t": "Again, {n}? That is {k} times. I am naming a chair after you.", "v": "Again? I am going to name a chair after you." },
+    { "t": "Refill {k} for {n}. At this point, you are an investor.", "v": "More chips? At this point, you are an investor." }
+  ],
+  "sideAsk": [
+    { "t": "", "v": "Side show! Swords out." },
+    { "t": "", "v": "A side show! This is a private matter." }
+  ],
+  "sideNo": [
+    { "t": "", "v": "Refused! What are you hiding?" },
+    { "t": "", "v": "Declined. How very suspicious." }
+  ],
+  "sideYes": [
+    { "t": "", "v": "One stays, and one goes." },
+    { "t": "", "v": "And that settles that." }
+  ],
+  "hello": [{ "t": "", "v": "Good evening. I run this table." }]
+}

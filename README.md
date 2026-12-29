@@ -78,7 +78,9 @@ Pick a number under *Or play with the computer* for an instant game, or let the 
 
 ## The dealer
 
-Munim ji deals, calls the game, congratulates winners and teases anyone who goes broke. His lines are all in `client/src/lib/lines.ts`; add your own. He's scripted, not a chatbot. His voice comes from each player's own device (`client/src/lib/voice.ts` looks for a male one and lowers the pitch), and can be switched off under Sound.
+Munim ji deals, calls the game, congratulates winners and teases anyone who goes broke. He's scripted, not a chatbot. His script is `client/src/lib/munim-lines.json`: `t` is the caption, `v` the words he speaks.
+
+His voice is a set of clips made with [Kokoro](https://github.com/thewh1teagle/kokoro-onnx), an open (Apache-2.0) neural voice model, packed into `client/src/assets/munim.bin`. He also calls out about 125 common first names, listed in `tools/names.tsv`. After changing what he says or adding a name, run `tools/make_voice.py` again.
 
 ## Leaderboard
 

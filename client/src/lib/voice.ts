@@ -1,54 +1,89 @@
-import { useStore } from './store';
+import blobUrl from '../assets/munim.bin?url';
+import index from './munim-index.json';
+import { voiceBus } from './sound';
+import { disk, useStore } from './store';
 
 /**
- * The dealer's voice, spoken by the device itself. Every phone and browser ships
- * different voices, so we look for a male one, Indian English first, and lower the
- * pitch. Unknown voices are lowered further, since they may well be female.
+ * Munim ji's voice: real clips, recorded with tools/make_voice.py, so he sounds the
+ * same on every phone. They're packed into one file, and `index` says where each is:
+ * { clip: [offset, bytes, milliseconds] }. Common first names have clips of their own,
+ * played just before a line. An unusual name is simply left to the caption.
  */
-const synth: SpeechSynthesis | undefined = typeof window === 'undefined' ? undefined : window.speechSynthesis;
-const MALE = [
-  /rishi/i, /prabhat|ravi\b/i, /madhur|hemant/i, /google uk english male/i, /\bdaniel\b/i, /arthur|oliver/i,
-  /ryan|george|thomas/i, /\b(guy|davis|david|mark|aaron|alex|tom|james|gordon|lee|reed|eddy|rocko|ralph)\b/i, /(^|[^e])male/i,
-];
+const at = index as unknown as Record<string, [number, number, number]>;
+let blob: Promise<ArrayBuffer> | null = null;
+const ready = new Map<string, Promise<AudioBuffer>>();
+let playing: AudioBufferSourceNode[] = [];
+let turn = 0;
 
-let chosen: { voice: SpeechSynthesisVoice | null; male: boolean } | null = null;
-function choose(): { voice: SpeechSynthesisVoice | null; male: boolean } {
-  const all = (synth?.getVoices() ?? []).filter((v) => /^en/i.test(v.lang));
-  const indian = (v: SpeechSynthesisVoice) => /IN/i.test(v.lang.slice(3));
-  for (const re of MALE) {
-    const hits = all.filter((v) => re.test(v.name));
-    const v = hits.find(indian) ?? hits[0];
-    if (v) return { voice: v, male: true };
+function download(): Promise<ArrayBuffer> {
+  blob ??= (async () => {
+    // The one-page build inlines the file, and a strict page may not fetch() a data: URL.
+    if (blobUrl.startsWith('data:')) return Uint8Array.from(atob(blobUrl.slice(blobUrl.indexOf(',') + 1)), (x) => x.charCodeAt(0)).buffer;
+    const r = await fetch(blobUrl);
+    if (!r.ok) throw new Error(`Voice file: ${r.status}`);
+    return r.arrayBuffer();
+  })().catch((e) => { blob = null; throw e; });
+  return blob;
+}
+function clip(c: BaseAudioContext, name: string): Promise<AudioBuffer> {
+  let p = ready.get(name);
+  if (!p) {
+    const [from, size] = at[name];
+    p = download().then((b) => c.decodeAudioData(b.slice(from, from + size)));
+    p.catch(() => ready.delete(name));
+    ready.set(name, p);
   }
-  return { voice: all.find(indian) ?? all.find((v) => /GB/i.test(v.lang)) ?? all[0] ?? null, male: false };
-}
-synth?.addEventListener?.('voiceschanged', () => { chosen = null; });
-
-/** iPhones only allow speech after it has been started once by a tap. */
-let primed = false;
-export function primeVoice(): void {
-  if (primed || !synth || typeof SpeechSynthesisUtterance === 'undefined') return;
-  primed = true;
-  const u = new SpeechSynthesisUtterance(' ');
-  u.volume = 0;
-  synth.speak(u);
+  return p;
 }
 
-export const canSpeak = !!synth && typeof SpeechSynthesisUtterance !== 'undefined';
+const nameClip = (who: string): string | null => {
+  const key = `name:${who.toLowerCase().split(/[^a-z]+/).find(Boolean) ?? ''}`;
+  return key in at ? key : null;
+};
+const parts = (line: string, who?: string) => [who ? nameClip(who) : null, line].filter((x): x is string => !!x && x in at);
+const on = () => { const s = useStore.getState(); return !s.muted && s.dealerVoice; };
 
-export function say(text: string): void {
-  const { muted, dealerVoice, volume } = useStore.getState();
-  if (!synth || !canSpeak || muted || !dealerVoice) return;
-  if (synth.pending) synth.cancel(); // never fall a whole line behind the game
-  chosen ??= choose();
-  const u = new SpeechSynthesisUtterance(text);
-  if (chosen.voice) u.voice = chosen.voice;
-  u.lang = chosen.voice?.lang ?? 'en-IN';
-  u.pitch = chosen.male ? 0.6 : 0.25;
-  u.rate = 0.95;
-  u.volume = Math.min(1, volume * 1.4);
-  synth.speak(u);
+/** Milliseconds he'll need, or 0 if he won't be speaking. */
+export const spokenFor = (line: string, who?: string) => (on() && voiceBus() ? parts(line, who).reduce((ms, x) => ms + at[x][2] + 60, 0) : 0);
+
+/** Fetch his voice early, so the first line isn't late. */
+export function warmUp(): void {
+  if (on()) void download().catch(() => {});
+}
+
+export async function say(line: string, who?: string): Promise<void> {
+  const bus = voiceBus();
+  if (!bus || !on()) return;
+  hush();
+  const mine = turn;
+  const asked = Date.now();
+  try {
+    const bufs = await Promise.all(parts(line, who).map((x) => clip(bus.c, x)));
+    // Too late (slow connection) or already talking about something newer: let it go.
+    if (mine !== turn || !on() || Date.now() - asked > 1500) return;
+    let t = bus.c.currentTime + 0.02;
+    for (const b of bufs) {
+      const s = bus.c.createBufferSource();
+      s.buffer = b;
+      s.connect(bus.out);
+      s.start(t);
+      playing.push(s);
+      t += b.duration + 0.03;
+    }
+  } catch (e) {
+    console.warn('Dealer voice not available', e);
+  }
 }
 export function hush(): void {
-  synth?.cancel();
+  turn++;
+  for (const s of playing) try { s.stop(); } catch { /* already finished */ }
+  playing = [];
+}
+useStore.subscribe((s, was) => { if (s.muted && !was.muted) hush(); });
+
+export function setDealerVoice(dealerVoice: boolean): void {
+  useStore.setState({ dealerVoice });
+  disk.set('dealerVoice', dealerVoice);
+  if (dealerVoice) void say('hello-0');
+  else hush();
 }
