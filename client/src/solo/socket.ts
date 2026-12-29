@@ -17,7 +17,8 @@ let closed = 0; // bumped on leaving, so bots from an old table stop
 
 const you: Connection = {
   // Deferred like a real network message, so state never changes mid-render.
-  send: (event, ...args) => { queueMicrotask(() => handlers.get(event)?.(...args)); },
+  // Copied like one too, or the page would share live arrays with the room.
+  send: (event, ...args) => { const copy = structuredClone(args); queueMicrotask(() => handlers.get(event)?.(...copy)); },
 };
 
 function seatBot(r: Room, s: Style): void {
