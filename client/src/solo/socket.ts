@@ -5,7 +5,6 @@ import { Room, type Connection } from '../../../server/src/room';
 import { actionSchema, chatSchema, createSchema, joinSchema, limiter } from '../../../server/src/validate';
 import { PASS_CODE, SOLO_CODE } from '../lib/mode';
 import { useStore } from '../lib/store';
-import { seatBot } from './bots';
 import { randomInt } from './crypto';
 import * as live from './live';
 
@@ -76,9 +75,7 @@ function openTable(raw: unknown, solo: boolean): Reply {
     const m = r.join(p.data, local);
     me = m.id;
     if (solo) {
-      for (let i = 0; i < useStore.getState().rivals; i++) seatBot(r);
-      for (const x of r.members.values()) x.ready = true;
-      r.act(me, { type: 'start' });
+      r.playComputer(me, useStore.getState().rivals);
     } else {
       hosting = true;
       live.startHosting({ request: guestRequest, gone, back });
@@ -287,11 +284,6 @@ function leaveAny(): Reply {
   if (room) closeTable();
   else if (guestAt) { void live.ask({ op: 'leave' }).catch(() => {}); endGuest(); }
   return { ok: true };
-}
-
-/** Host only: fill an empty seat with a computer player. */
-export function addBot(): void {
-  if (room && hosting) seatBot(room);
 }
 
 async function call(op: string, arg: any): Promise<Reply> {

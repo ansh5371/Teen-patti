@@ -8,7 +8,6 @@ import { toast, useStore } from '../lib/store';
 import { ChatDrawer } from './Chat';
 import { Avatar, Divider } from './ornaments';
 import { LeaderboardSheet } from './Leaderboard';
-import { addBot } from '../lib/bots';
 import { RulesSheet } from './Sheets';
 import { copyText, Icon, ICONS } from './ui';
 
@@ -117,7 +116,7 @@ export function Lobby({ view }: { view: RoomView }) {
                       <div className="text-sm text-mist">{fmt(p.chips)} chips</div>
                     </div>
                     <span className={!p.connected ? 'text-mist' : p.isHost ? 'text-gilt' : p.ready ? 'text-gilt' : 'text-mist'}>
-                      {pass ? '' : !p.connected ? 'Offline' : p.isHost ? 'Host' : p.ready ? 'Ready' : 'Not ready'}
+                      {pass ? '' : p.bot ? 'Computer' : !p.connected ? 'Offline' : p.isHost ? 'Host' : p.ready ? 'Ready' : 'Not ready'}
                     </span>
                     {me.isHost && p.id !== me.id && (
                       <button type="button" className="btn btn-quiet px-3 text-sm" onClick={() => act({ type: 'kick', playerId: p.id })}>Remove</button>
@@ -131,7 +130,7 @@ export function Lobby({ view }: { view: RoomView }) {
                 {me.seat === null
                   ? seated.length < 6 && <button type="button" className="btn btn-onyx" onClick={() => act({ type: 'takeSeat' })}>Take a seat</button>
                   : !solo && !(PAGE && me.isHost) && <button type="button" className="btn btn-quiet" onClick={() => act({ type: 'standUp' })}>Just watch</button>}
-                {PAGE && !solo && me.isHost && seated.length < 6 && <button type="button" className="btn btn-quiet" onClick={addBot}>Add computer player</button>}
+                {!pass && me.isHost && seated.length < 6 && <button type="button" className="btn btn-quiet" onClick={() => act({ type: 'addBot' })}>Add computer player</button>}
                 <button type="button" className="btn btn-quiet" onClick={leaveRoom}>{PAGE && me.isHost ? 'Close table' : 'Leave'}</button>
               </div>
             </section>

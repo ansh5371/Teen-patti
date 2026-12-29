@@ -179,9 +179,12 @@ export function MenuSheet({ open, onClose, view }: { open: boolean; onClose: () 
       {(!solo || pass) && (others.length > 0 || me.isHost) && (
         <>
           <h3 className="font-display mt-5 mb-1 text-xl text-gilt">At the table</h3>
+          {me.isHost && !pass && view.players.filter((p) => p.seat !== null).length < 6 && (
+            <button type="button" className={`${b} btn-quiet mb-1`} onClick={() => act({ type: 'addBot' })}>Add a computer player</button>
+          )}
           {(me.isHost ? [me, ...others] : others).map((p) => (
             <div key={p.id} className="flex min-h-12 items-center justify-between gap-3 border-t border-gold/20 py-1 first:border-0">
-              <span className="truncate">{p.name}<span className="text-mist">{p.isHost ? ' (host)' : p.seat === null ? ' (watching)' : ''}</span></span>
+              <span className="truncate">{p.name}<span className="text-mist">{p.bot ? ' (computer)' : p.isHost ? ' (host)' : p.seat === null ? ' (watching)' : ''}</span></span>
               {me.isHost && <div className="flex flex-none gap-1.5">
                 {p.seat !== null && !(view.phase === 'hand' && p.hasCards && p.status !== 'packed') && (
                   <button type="button" className="btn btn-quiet px-3 text-sm" onClick={() => act({ type: 'topUp', playerId: p.id })}>

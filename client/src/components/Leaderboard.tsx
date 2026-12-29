@@ -42,7 +42,7 @@ export function LeaderboardSheet({ open, onClose, view }: { open: boolean; onClo
             <Avatar name={r.name} avatar={r.avatar} size={42} />
             <div className="min-w-0 flex-1 leading-tight">
               <div className="truncate text-lg font-semibold">
-                {r.name}<span className="text-sm font-normal text-mist">{r.id === view.youId ? ' (you)' : r.left ? ' (left)' : ''}</span>
+                {r.name}<span className="text-sm font-normal text-mist">{r.id === view.youId ? ' (you)' : r.left ? ' (left)' : r.bot ? ' (computer)' : ''}</span>
               </div>
               <div className="text-sm text-mist">
                 {r.played ? `Won ${r.won} of ${r.played} (${Math.round((r.won / r.played) * 100)}%)` : 'No hands yet'}{r.topUps > 0 && `, ${plural(r.topUps, 'top-up')}`}

@@ -40,6 +40,8 @@ export interface PlayerView {
   seat: number | null; // null = spectator
   chips: number;
   connected: boolean;
+  /** Played by the computer */
+  bot: boolean;
   ready: boolean;
   sittingOut: boolean;
   isHost: boolean;
@@ -83,6 +85,7 @@ export interface BoardRow {
   id: string;
   name: string;
   avatar: number;
+  bot: boolean;
   chips: number;
   /** chips minus everything they started with or topped up */
   net: number;
@@ -144,6 +147,7 @@ export type Action =
   | { type: 'kick'; playerId: string }
   | { type: 'toLobby' }
   | { type: 'resetChips' }
+  | { type: 'addBot' }
   | { type: 'topUp'; playerId: string }
   | { type: 'takeSeat' }
   | { type: 'standUp' }
@@ -186,7 +190,7 @@ export interface ServerToClient {
   bye: (r: { reason: 'kicked' | 'replaced' | 'closed' }) => void;
 }
 export interface ClientToServer {
-  create: (p: { name: string; avatar: number }, ack: (r: Ack<Session>) => void) => void;
+  create: (p: { name: string; avatar: number; rivals?: number }, ack: (r: Ack<Session>) => void) => void;
   join: (p: JoinRequest, ack: (r: Ack<Session>) => void) => void;
   leave: (ack: (r: Ack) => void) => void;
   action: (a: Action, ack: (r: Ack) => void) => void;

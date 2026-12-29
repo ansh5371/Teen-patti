@@ -64,7 +64,7 @@ export function Home() {
           Teen Patti
         </h1>
         <Divider className="mt-4 w-60" />
-        <p className="mt-2 text-center text-lg text-mist">{PAGE ? 'Play your friends online, or practise against the computer.' : 'Open a table, share the code, play.'}</p>
+        <p className="mt-2 text-center text-lg text-mist">{PAGE ? 'Play your friends online, or practise against the computer.' : 'Play your friends online, or practise against the computer.'}</p>
       </div>
 
       <form className="panel mt-7 mb-auto w-full max-w-sm rounded-3xl p-5 lg:mt-auto"
@@ -138,19 +138,17 @@ export function Home() {
           <button type="button" onClick={join} className={`btn ${joining ? 'btn-gold' : 'btn-onyx'}`} disabled={busy || !reachable}>Join</button>
         </div>
         </>}
-        {PAGE && (
           <fieldset className="mt-6 border-t border-gold/30 pt-4">
             <legend className="sr-only">Play the computer</legend>
-            <div className="mb-1 text-mist">Or play this many computer players</div>
+            <div className="mb-1 text-mist">Or play with the computer. How many players?</div>
             <div className="flex gap-2">
               {[1, 2, 3, 4, 5].map((n) => (
                 <button key={n} type="button" aria-pressed={rivals === n} className={`btn flex-1 px-0 ${rivals === n ? 'bg-gold/30 text-gilt ring-2 ring-gold' : 'btn-quiet'}`}
                   onClick={() => { useStore.setState({ rivals: n }); disk.set('rivals', n); }}>{n}</button>
               ))}
-              <button type="button" className="btn btn-onyx" disabled={busy} onClick={() => run(() => createRoom(true))}>Deal</button>
+              <button type="button" className="btn btn-onyx" disabled={busy || !connected} onClick={() => run(() => createRoom(true))}>Play</button>
             </div>
           </fieldset>
-        )}
         {!connected && <p className="mt-3 text-center text-mist" role="status">Connecting to the server…</p>}
         <p className="mt-4 text-center text-sm text-mist">Virtual chips only, for fun.</p>
       </form>

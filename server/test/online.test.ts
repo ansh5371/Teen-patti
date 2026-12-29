@@ -200,3 +200,31 @@ it('keeps a top-up given to someone who has packed mid-hand', async () => {
   await until(() => c.me.chips === 1980 && bots.every((x) => x.view.pot === 40));
   expect(b.me.chips).toBe(3990);
 });
+
+it('deals straight in against the computer, which plays on its own', async () => {
+  const b = new Bot();
+  b.session = ok(await b.s.emitWithAck('create', { name: 'Ansh', avatar: 0, rivals: 5 }));
+  await until(() => b.view?.phase === 'hand');
+  expect(b.view.players.filter((p) => p.bot)).toHaveLength(5);
+  expect(JSON.stringify(b.raw)).not.toContain('"suit"');
+  // First to act sits left of the dealer; let the computer get at least one move in.
+  if (b.view.turn!.playerId === b.view.youId) ok(await b.do({ type: 'bet', raise: false, turnId: b.turnId }));
+  const from = b.view.turn!.turnId;
+  await until(() => (b.view.turn?.turnId ?? 99) > from + 1, 12_000);
+
+  // A friend arriving at a full table gets a seat; a computer player makes way.
+  const friend = await new Bot().join(b.session.code, 'Aakarshan');
+  await until(() => !!friend.view);
+  expect(friend.me.seat).not.toBeNull();
+  expect(friend.view.players.filter((p) => p.bot)).toHaveLength(4);
+
+  // With no people left, the computer players must not keep the room alive.
+  friend.s.disconnect();
+  b.s.disconnect();
+  const room = [...app.rooms.values()][0];
+  await until(() => [...room.members.values()].filter((m) => m.conn).length === 4);
+  const since = room.emptySince;
+  room.tick(Date.now() + 5000);
+  expect(room.emptySince).toBe(since);
+  expect([...room.members.values()].find((m) => m.id === room.hostId)?.bot).toBe(false);
+}, 20_000);

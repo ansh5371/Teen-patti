@@ -8,7 +8,12 @@ const name = z.string()
   .pipe(z.string().min(1));
 const avatar = z.number().int().min(0).max(7);
 
-export const createSchema = z.object({ name, avatar });
+export const createSchema = z.object({
+  name,
+  avatar,
+  /** Set to play this many computer players at once */
+  rivals: z.number().int().min(1).max(5).optional(),
+});
 
 export const joinSchema: z.ZodType<JoinRequest> = z.object({
   code: z.string().transform((s) => s.trim().toUpperCase()).pipe(z.string().regex(/^[A-Z0-9]{6}$/)),
@@ -37,6 +42,7 @@ export const actionSchema: z.ZodType<Action> = z.discriminatedUnion('type', [
   z.object({ type: z.literal('kick'), playerId: z.string().max(16) }),
   z.object({ type: z.literal('toLobby') }),
   z.object({ type: z.literal('resetChips') }),
+  z.object({ type: z.literal('addBot') }),
   z.object({ type: z.literal('topUp'), playerId: z.string().max(16) }),
   z.object({ type: z.literal('takeSeat') }),
   z.object({ type: z.literal('standUp') }),

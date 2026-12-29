@@ -34,6 +34,7 @@ export function createApp({ clientOrigin, maxRooms = 500 }: AppOptions = {}) {
     next();
   });
   app.get('/healthz', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
     res.json({ ok: true, rooms: rooms.size });
   });
 
@@ -111,6 +112,7 @@ export function createApp({ clientOrigin, maxRooms = 500 }: AppOptions = {}) {
       room = newRoom();
       const m = room.join(p.data, conn);
       me = m.id;
+      if (p.data.rivals) room.playComputer(m.id, p.data.rivals);
       return { ok: true, code: room.code, token: m.token, playerId: m.id };
     }));
 
@@ -158,11 +160,17 @@ export function createApp({ clientOrigin, maxRooms = 500 }: AppOptions = {}) {
     socket.on('disconnect', () => room?.disconnect(me, conn));
   });
 
+  // One log line whenever the number of tables or people changes, so it's easy to
+  // tell whether a restart would interrupt anybody. No names or codes.
+  let lastCount = '';
   const sweeper = setInterval(() => {
     const now = Date.now();
+    const people = [...rooms.values()].reduce((n, r) => n + [...r.members.values()].filter((m) => m.conn && !m.bot).length, 0);
+    const count = `Open tables: ${rooms.size}, people connected: ${people}`;
+    if (count !== lastCount) console.log((lastCount = count));
     for (const [code, r] of rooms) {
       r.tick(now);
-      if (now - r.emptySince > EMPTY_ROOM_MS || r.members.size === 0) {
+      if (now - r.emptySince > EMPTY_ROOM_MS || !r.hasPeople) {
         r.close();
         rooms.delete(code);
       }

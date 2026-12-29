@@ -108,7 +108,10 @@ async function ask<T>(p: Promise<Ack<T>>): Promise<Ack<T>> {
 
 export async function createRoom(vsComputer = false, passNames: string[] | null = null): Promise<void> {
   useStore.setState({ vsComputer, passNames });
-  const r = await ask(socket.timeout(6000).emitWithAck('create', useStore.getState().profile));
+  const r = await ask(socket.timeout(6000).emitWithAck('create', {
+    ...useStore.getState().profile,
+    ...(vsComputer ? { rivals: useStore.getState().rivals } : {}),
+  }));
   if (r.ok) enter(r);
   else toast(r.error);
 }

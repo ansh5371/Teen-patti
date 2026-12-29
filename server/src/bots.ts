@@ -1,9 +1,9 @@
-import type { Action, Card, RoomView } from '../../../server/src/protocol';
-import { REACTIONS } from '../../../server/src/protocol';
-import { RuleError } from '../../../server/src/game/hand';
-import type { Room } from '../../../server/src/room';
-import { shuffledDeck } from '../../../server/src/game/cards';
-import { compareHands } from '../../../server/src/game/handRank';
+import type { Action, Card, RoomView } from './protocol.js';
+import { REACTIONS } from './protocol.js';
+import { RuleError } from './game/hand.js';
+import type { Room } from './room.js';
+import { newDeck } from './game/cards.js';
+import { compareHands } from './game/handRank.js';
 
 /** How a computer player leans. 0 to 1 each. */
 export interface Style { name: string; avatar: number; brave: number; blind: number }
@@ -15,12 +15,15 @@ export const BOTS: Style[] = [
   { name: 'Zoya', avatar: 4, brave: 0.45, blind: 0.5 },
 ];
 
-/** Share of random hands these cards beat, by sampling. */
+const DECK = newDeck();
+/** Share of random hands these cards beat, by sampling. A guess, so a cheap RNG will do. */
 function strength(cards: Card[]): number {
   let better = 0;
   const N = 240;
   for (let i = 0; i < N; i++) {
-    const d = compareHands(cards, shuffledDeck().slice(0, 3));
+    const hand = new Set<Card>();
+    while (hand.size < 3) hand.add(DECK[Math.floor(Math.random() * 52)]);
+    const d = compareHands(cards, [...hand]);
     better += d > 0 ? 1 : d === 0 ? 0.5 : 0;
   }
   return better / N;
@@ -65,7 +68,7 @@ export function decide(view: RoomView, s: Style): Action | null {
 export function seatBot(r: Room): void {
   const taken = new Set([...r.members.values()].map((m) => m.name));
   const free = [...BOTS, { ...BOTS[0], name: 'Arjun' }].filter((b) => !taken.has(b.name));
-  const s = free[Math.floor(Math.random() * free.length)];
+  const s = free[Math.floor(Math.random() * free.length)] ?? BOTS[0];
   let done = '';
   let id = '';
   const later = (ms: number, fn: () => void) => setTimeout(() => {
@@ -100,7 +103,7 @@ export function seatBot(r: Room): void {
       if (move) r.act(id, move);
     });
   };
-  r.join({ name: s.name, avatar: s.avatar }, {
+  r.join({ name: s.name, avatar: s.avatar, bot: true }, {
     send: (event, ...args) => { if (event === 'state') onState((args[0] as { view: RoomView }).view); },
   });
 }

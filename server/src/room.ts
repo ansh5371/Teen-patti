@@ -3,6 +3,7 @@ import type {
   Action, BoardRow, ChatMessage, GameEvent, HandRecord, PlayerView, RoomView, ServerToClient, Settings,
 } from './protocol.js';
 import { MAX_SEATS, REACTIONS } from './protocol.js';
+import { seatBot } from './bots.js';
 import { evaluate } from './game/handRank.js';
 import { RuleError, TeenPattiHand } from './game/hand.js';
 
@@ -23,6 +24,7 @@ interface Member {
   conn: Connection | null;
   offlineSince: number;
   timeouts: number;
+  bot: boolean;
   stats: Stats;
 }
 
@@ -82,8 +84,9 @@ export class Room {
 
   // ───────────────────────── coming and going ─────────────────────────
 
-  join(p: { name: string; avatar: number; spectate?: boolean }, conn: Connection): Member {
+  join(p: { name: string; avatar: number; spectate?: boolean; bot?: boolean }, conn: Connection): Member {
     if (this.members.size >= MAX_MEMBERS) throw new RuleError('This room is full');
+    if (!p.spectate && !p.bot && this.freeSeat() === null) this.makeRoom();
     const seat = p.spectate ? null : this.freeSeat();
     const m: Member = {
       id: randomUUID().slice(0, 8),
@@ -97,6 +100,7 @@ export class Room {
       conn,
       offlineSince: 0,
       timeouts: 0,
+      bot: !!p.bot,
       stats: freshStats(this.startingChips),
     };
     this.members.set(m.id, m);
@@ -146,7 +150,7 @@ export class Room {
 
   /** Housekeeping, called every few seconds by the registry. */
   tick(now = Date.now()): void {
-    const online = [...this.members.values()].some((m) => m.conn);
+    const online = this.anyoneHere;
     if (online) this.emptySince = now;
     const host = this.members.get(this.hostId);
     if (online && (!host || (!host.conn && now - host.offlineSince > HOST_GRACE_MS))) {
@@ -158,6 +162,14 @@ export class Room {
       const grace = m.seat === null ? SPECTATOR_GRACE_MS : SEAT_GRACE_MS;
       if (!m.conn && now - m.offlineSince > grace) this.leave(m.id, 'was away too long and lost the seat');
     }
+  }
+
+  /** One person against `rivals` computer players, dealt straight away. */
+  playComputer(id: string, rivals: number): void {
+    this.settings = { ...this.settings, turnSeconds: 30 };
+    for (let i = 0; i < rivals; i++) seatBot(this);
+    for (const m of this.members.values()) m.ready = true;
+    this.act(id, { type: 'start' });
   }
 
   close(): void {
@@ -206,6 +218,11 @@ export class Room {
         this.departed = [];
         this.say('Chips and leaderboard reset');
         break;
+      case 'addBot':
+        this.requireHost(id);
+        if (this.freeSeat() === null) throw new RuleError('All six seats are taken');
+        seatBot(this);
+        return;
       case 'topUp': {
         this.requireHost(id);
         const target = this.members.get(a.playerId);
@@ -222,6 +239,7 @@ export class Room {
         break;
       case 'takeSeat': {
         if (m.seat !== null) throw new RuleError('You are already seated');
+        if (this.freeSeat() === null) this.makeRoom();
         const seat = this.freeSeat();
         if (seat === null) throw new RuleError('All six seats are taken');
         m.seat = seat;
@@ -462,7 +480,7 @@ export class Room {
         const maySee = !!p && (over?.revealed.includes(m.id) || (m.id === viewerId && (p.hasLooked || !!over)));
         return {
           id: m.id, name: m.name, avatar: m.avatar, seat: m.seat, chips: m.chips,
-          connected: !!m.conn, ready: m.ready, sittingOut: m.sittingOut, isHost: m.id === this.hostId,
+          connected: !!m.conn, bot: m.bot, ready: m.ready, sittingOut: m.sittingOut, isHost: m.id === this.hostId,
           status: p?.status ?? 'waiting',
           invested: p?.invested ?? 0,
           lastAction: p?.lastAction ?? null,
@@ -523,7 +541,7 @@ export class Room {
 
   private boardRow(m: Member): BoardRow {
     const { buyIn, ...rest } = m.stats;
-    return { id: m.id, name: m.name, avatar: m.avatar, chips: m.chips, net: m.chips - buyIn, ...rest, left: false };
+    return { id: m.id, name: m.name, avatar: m.avatar, bot: m.bot, chips: m.chips, net: m.chips - buyIn, ...rest, left: false };
   }
 
   private board(): BoardRow[] {
@@ -539,7 +557,23 @@ export class Room {
     return [...this.members.values()].filter((m) => m.seat !== null).sort((a, b) => a.seat! - b.seat!);
   }
 
+  /** Computer players don't count: they shouldn't keep an empty table going. */
+  private get anyoneHere(): boolean {
+    return [...this.members.values()].some((m) => m.conn && !m.bot);
+  }
+  get hasPeople(): boolean {
+    return [...this.members.values()].some((m) => !m.bot);
+  }
+
+  /** A person takes priority over a computer player when all six seats are taken. */
+  private makeRoom(): void {
+    const bots = this.seated().filter((m) => m.bot);
+    const idle = bots.find((m) => !this.inHand(m.id)) ?? bots[0];
+    if (idle) this.leave(idle.id, 'gives up the seat');
+  }
+
   private eligible(): Member[] {
+    if (!this.anyoneHere) return [];
     return this.seated().filter((m) => m.conn && !m.sittingOut && m.chips >= this.settings.boot);
   }
 
@@ -566,8 +600,8 @@ export class Room {
   }
 
   private passHost(): void {
-    const next = this.seated().find((m) => m.conn && m.id !== this.hostId)
-      ?? [...this.members.values()].find((m) => m.conn && m.id !== this.hostId);
+    const next = this.seated().find((m) => m.conn && !m.bot && m.id !== this.hostId)
+      ?? [...this.members.values()].find((m) => m.conn && !m.bot && m.id !== this.hostId);
     this.hostId = next?.id ?? '';
     if (next) this.say(`${next.name} is now the host`);
   }
