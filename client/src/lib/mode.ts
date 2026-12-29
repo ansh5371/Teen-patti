@@ -5,5 +5,10 @@ export const PAGE = import.meta.env.VITE_PAGE === '1';
 /** Where that page lives, for invite links. */
 export const PAGE_URL: string = import.meta.env.VITE_PAGE_URL ?? '';
 export const SOLO_CODE = 'SOLO';
-/** Playing against the computer only: no code, no invites, no chat box. */
-export const useSolo = () => useStore((s) => s.view?.code === SOLO_CODE);
+export const PASS_CODE = 'PASS';
+/** Nobody else is connected (computer players or one shared phone): no code, invites or chat box. */
+export const useSolo = () => useStore((s) => s.view?.code === SOLO_CODE || s.view?.code === PASS_CODE);
+/** Several people sharing one phone. */
+export const usePass = () => useStore((s) => s.view?.code === PASS_CODE);
+/** Clocks longer than this mean "no clock". */
+export const NO_CLOCK = 3600;

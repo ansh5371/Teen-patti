@@ -1,6 +1,6 @@
 import type { Card, RoomView } from '../../../server/src/protocol';
 import { useMemo, useState } from 'react';
-import { PAGE, useSolo } from '../lib/mode';
+import { PAGE, usePass, useSolo } from '../lib/mode';
 import { previewSound, setSound, toggleMute } from '../lib/sound';
 import { act, leaveRoom } from '../lib/net';
 import { setCards, useStore, type SoundStyle } from '../lib/store';
@@ -22,6 +22,7 @@ type Tab = 'play' | 'hands' | 'online';
 const TABS: [Tab, string][] = [['play', 'How to play'], ['hands', 'Hands'], ['online', 'At this table']];
 
 export function RulesSheet({ open, onClose, view }: { open: boolean; onClose: () => void; view: RoomView }) {
+  const pass = usePass();
   const s = view.settings;
   const solo = useSolo();
   const [tab, setTab] = useState<Tab>('play');
@@ -81,11 +82,15 @@ export function RulesSheet({ open, onClose, view }: { open: boolean; onClose: ()
       {tab === 'online' && (
         <div>
           <h3 className={h}>Taking turns</h3>
-          <ul className={list}>
+          {pass ? <ul className={list}>
+            <li>Pass the phone to whoever is named, then look away while they play.</li>
+            <li>There's no clock.</li>
+            <li>In a side show, the two of you look at the screen together.</li>
+          </ul> : <ul className={list}>
             <li>You have {s.turnSeconds} seconds a turn. Run out and you pack.</li>
             <li>A side show request waits 15 seconds, then counts as declined.</li>
             <li>Miss two turns in a row and you sit out until you tap "I'm back".</li>
-          </ul>
+          </ul>}
           <h3 className={h}>Coming and going</h3>
           <ul className={list}>
             {!solo && <li>Up to six play. Join mid-hand and you're dealt in next hand. With six seated, you watch until a seat opens.</li>}
@@ -140,6 +145,7 @@ export function SoundSheet({ open, onClose }: { open: boolean; onClose: () => vo
 export function MenuSheet({ open, onClose, view }: { open: boolean; onClose: () => void; view: RoomView }) {
   const me = view.players.find((p) => p.id === view.youId)!;
   const solo = useSolo();
+  const pass = usePass();
   const cards = useStore((x) => x.cards);
   const [confirm, setConfirm] = useState<string | null>(null);
   const others = useMemo(() => view.players.filter((p) => p.id !== me.id), [view.players, me.id]);
@@ -152,7 +158,7 @@ export function MenuSheet({ open, onClose, view }: { open: boolean; onClose: () 
   return (
     <Sheet open={open} onClose={() => { setConfirm(null); onClose(); }} title="Table">
       <div className="flex flex-col gap-2.5">
-        {me.seat !== null && (
+        {me.seat !== null && !pass && (
           <>
             <button type="button" className={`${b} btn-quiet`} onClick={done(() => act({ type: 'sitOut', value: !me.sittingOut }))}>
               {me.sittingOut ? 'Deal me in again' : 'Sit out after this hand'}
@@ -168,9 +174,9 @@ export function MenuSheet({ open, onClose, view }: { open: boolean; onClose: () 
             {view.phase === 'hand' ? 'Back to lobby (between hands)' : 'Back to lobby'}
           </button>
         )}
-        <button type="button" className={`${b} btn-ruby`} onClick={risky('leave', leaveRoom)}>{text('leave', PAGE && me.isHost && !solo ? 'Close the table for everyone' : 'Leave table')}</button>
+        <button type="button" className={`${b} btn-ruby`} onClick={pass ? (confirm === 'leave' ? done(leaveRoom) : () => setConfirm('leave')) : risky('leave', leaveRoom)}>{pass ? (confirm === 'leave' ? 'Tap again to end the game' : 'End the game') : text('leave', PAGE && me.isHost && !solo ? 'Close the table for everyone' : 'Leave table')}</button>
       </div>
-      {!solo && (others.length > 0 || me.isHost) && (
+      {(!solo || pass) && (others.length > 0 || me.isHost) && (
         <>
           <h3 className="font-display mt-5 mb-1 text-xl text-gilt">At the table</h3>
           {(me.isHost ? [me, ...others] : others).map((p) => (

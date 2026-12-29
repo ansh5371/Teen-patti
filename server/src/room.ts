@@ -48,6 +48,7 @@ const DEAL_MS = 2200; // the first player's clock waits for the deal animation
 const SIDE_SHOW_SECONDS = 15;
 const REVEAL_MS = 3000; // after a side show, the next clock waits while the two look
 const HISTORY = 20;
+const UNTIMED = 86_400;
 const RESULT_MS = 9000;
 const HOST_GRACE_MS = 20_000;
 const SEAT_GRACE_MS = 5 * 60_000;
@@ -62,6 +63,8 @@ export class Room {
   hostId = '';
   handNo = 0;
   emptySince = Date.now();
+  /** Everyone shares one phone: nobody should lose a hand while it's being passed */
+  untimed = false;
   private hand: TeenPattiHand | null = null;
   private dealerSeat = -1;
   private turnEndsAt = 0;
@@ -497,6 +500,7 @@ export class Room {
   // ───────────────────────── small helpers ─────────────────────────
 
   private clockSeconds(h: TeenPattiHand): number {
+    if (this.untimed) return UNTIMED;
     return h.sideShow ? SIDE_SHOW_SECONDS : this.settings.turnSeconds;
   }
 

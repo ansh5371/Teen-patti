@@ -1,9 +1,9 @@
-import type { Ack, Session } from '../../../server/src/protocol';
+import type { Ack, Action, GameEvent, RoomView, Session } from '../../../server/src/protocol';
 import { REACTIONS } from '../../../server/src/protocol';
 import { RuleError } from '../../../server/src/game/hand';
 import { Room, type Connection } from '../../../server/src/room';
 import { actionSchema, chatSchema, createSchema, joinSchema, limiter } from '../../../server/src/validate';
-import { SOLO_CODE } from '../lib/mode';
+import { PASS_CODE, SOLO_CODE } from '../lib/mode';
 import { useStore } from '../lib/store';
 import { seatBot } from './bots';
 import { randomInt } from './crypto';
@@ -13,6 +13,7 @@ import * as live from './live';
  * Stands in for the Socket.IO connection in the one-page build. The real server
  * Room runs in the browser of whoever opens the table:
  *   • against the computer: here, with bots in the other seats
+ *   • sharing one phone: here, showing one person's view at a time
  *   • with friends, as host: here, with friends connected through live.ts
  *   • with friends, as guest: in the host's browser; we just send requests
  */
@@ -55,6 +56,10 @@ function closeTable(): void {
     live.stopHosting();
   }
   hosting = false;
+  passing = false;
+  dealt = [];
+  clearTimeout(coverTimer);
+  useStore.setState({ handover: null });
   room?.close();
   room = null;
 }
@@ -88,6 +93,97 @@ function openTable(raw: unknown, solo: boolean): Reply {
     }
     return { ok: true, code, token: '', playerId: me } satisfies Reply & Session;
   });
+}
+
+// ───────────────────────── one phone, passed around ─────────────────────────
+
+let passing = false;
+let coverTimer = 0;
+let dealt: GameEvent[] = []; // the deal, kept until its first player holds the phone
+
+/**
+ * What the shared screen may show. While a hand runs that is the view of `me`,
+ * whoever holds the phone. Once it's over the whole table is looking, so it falls
+ * back to a stranger's view: only hands that were openly shown.
+ */
+function shared(r: Room): RoomView {
+  const view = r.viewFor(r.phase === 'result' ? '' : me);
+  return { ...view, youId: me, players: view.players.map((p) => ({ ...p, isHost: p.id === me })) };
+}
+function show(r: Room, events: GameEvent[]): void {
+  const p = structuredClone({ view: shared(r), events });
+  queueMicrotask(() => fire('state', p));
+}
+
+function openPass(names: string[]): Reply {
+  return guarded(() => {
+    leaveAny();
+    const r = (room = new Room(PASS_CODE));
+    r.untimed = true;
+    passing = true;
+    names.forEach((name, i) => {
+      const p = createSchema.safeParse({ name, avatar: (useStore.getState().profile.avatar + i) % 8 });
+      if (!p.success) throw new RuleError('Everyone needs a name');
+      let id = '';
+      const m = r.join(p.data, {
+        send: (event, ...args) => {
+          if (room !== r || (id && id !== me)) return;
+          if (event === 'state') onPassState(r, (args[0] as { events: GameEvent[] }).events);
+          else if (event !== 'bye') { const copy = structuredClone(args); queueMicrotask(() => fire(event, ...copy)); }
+        },
+      });
+      id = m.id;
+      if (i === 0) me = id;
+      m.ready = true;
+    });
+    show(r, []);
+    return { ok: true, code: PASS_CODE, token: '', playerId: me } satisfies Reply & Session;
+  });
+}
+
+function onPassState(r: Room, events: GameEvent[]): void {
+  clearTimeout(coverTimer);
+  if (r.phase === 'lobby') {
+    useStore.setState({ handover: null });
+    return show(r, events);
+  }
+  const { turn, sideShow, players, settings } = r.viewFor('');
+  const next = r.phase === 'hand' ? players.find((p) => p.id === turn?.playerId) : undefined;
+  const cover = (note: string) => useStore.setState({ handover: { id: next!.id, name: next!.name, avatar: next!.avatar, note } });
+
+  if (next && events.some((e) => e.type === 'deal')) {
+    dealt = events;
+    return cover('New hand');
+  }
+  show(r, events);
+  if (r.phase === 'result' && settings.allowRebuy) {
+    // Only one person can press buttons, so empty stacks refill by themselves.
+    for (const p of players) {
+      if (p.seat !== null && p.chips < settings.boot) setTimeout(() => { if (room === r) guarded(() => { r.act(p.id, { type: 'rebuy' }); return { ok: true }; }); }, 3000);
+    }
+  }
+  if (next && next.id !== me) {
+    const asker = sideShow && players.find((p) => p.id === sideShow.from)?.name;
+    // Leave time to see the chips land, or both hands after a side show.
+    coverTimer = window.setTimeout(() => cover(asker ? `${asker} asks you for a side show` : ''), events.some((e) => e.type === 'sideshowReveal') ? 5000 : 1200);
+  }
+}
+
+/** The named person has the phone: turn the table to face them. */
+export function takePhone(): void {
+  const to = useStore.getState().handover;
+  if (!to || !room) return;
+  me = to.id;
+  useStore.setState({ handover: null, sideReveal: null });
+  show(room, dealt);
+  dealt = [];
+}
+
+const TABLE_ACTIONS: Action['type'][] = ['start', 'settings', 'kick', 'toLobby', 'resetChips', 'topUp'];
+function passAct(r: Room, a: Action): void {
+  // Whoever holds the phone runs the table.
+  r.act(TABLE_ACTIONS.includes(a.type) ? r.hostId : me, a);
+  if (a.type === 'toLobby') for (const id of r.members.keys()) r.act(id, { type: 'ready', ready: true });
 }
 
 // ───────────────────────── friends connected to us ─────────────────────────
@@ -200,7 +296,8 @@ export function addBot(): void {
 
 async function call(op: string, arg: any): Promise<Reply> {
   if (op === 'create') {
-    const solo = useStore.getState().vsComputer;
+    const { vsComputer: solo, passNames } = useStore.getState();
+    if (passNames) return openPass(passNames);
     if (!solo && !(await live.connect)) return bad('This page can’t connect to friends here');
     return openTable(arg, solo);
   }
@@ -209,7 +306,7 @@ async function call(op: string, arg: any): Promise<Reply> {
   if (!room) return live.ask({ op, arg });
   const r = room;
   return guarded(() => {
-    if (op === 'action') r.act(me, arg);
+    if (op === 'action') { if (passing) passAct(r, arg); else r.act(me, arg); }
     if (op === 'chat' && arg.trim()) r.chatFrom(me, arg.trim().slice(0, 200));
     if (op === 'react' && REACTIONS.includes(arg)) r.react(me, arg);
     return { ok: true };

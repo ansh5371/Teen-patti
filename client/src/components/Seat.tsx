@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import type { PlayerView, RoomView } from '../../../server/src/protocol';
 import type { Pt } from '../lib/layout';
+import { NO_CLOCK } from '../lib/mode';
 import { DEAL_GAP } from '../lib/sound';
 import { useStore } from '../lib/store';
 import { Count } from './Chips';
@@ -18,7 +19,7 @@ export function TurnAvatar({ p, view, size }: { p: PlayerView; view: RoomView; s
       <div className={`transition-[filter,opacity] duration-300 ${p.status === 'packed' || !p.connected ? 'opacity-45 grayscale' : ''}`}>
         <Avatar name={p.name} avatar={p.avatar} size={size} />
       </div>
-      {turn && (
+      {turn && turn.seconds < NO_CLOCK && (
         <svg key={`${view.handNo}:${turn.turnId}`} viewBox="0 0 100 100" className="absolute -inset-[7px] -rotate-90" aria-hidden>
           <circle cx="50" cy="50" r="46" fill="none" stroke="#000" strokeOpacity=".5" strokeWidth="7" />
           <circle cx="50" cy="50" r="46" fill="none" strokeWidth="6" strokeLinecap="round" pathLength="1" className="clock"

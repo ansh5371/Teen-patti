@@ -23,6 +23,10 @@ interface State {
   /** Computer players in the solo build */
   rivals: number;
   vsComputer: boolean;
+  /** Names round the table when one phone is shared, else null */
+  passNames: string[] | null;
+  /** The phone is changing hands: cover the table until this person has it */
+  handover: { id: string; name: string; avatar: number; note: string } | null;
   /** One-page build: can we reach other people through this page? */
   online: 'checking' | 'ready' | 'off';
   tables: OpenTable[];
@@ -67,6 +71,8 @@ export const useStore = create<State>(() => ({
   muted: disk.get('muted', false),
   rivals: disk.get('rivals', 3),
   vsComputer: false,
+  passNames: null,
+  handover: null,
   online: 'checking',
   tables: [],
   hostBlocked: false,

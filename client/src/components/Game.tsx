@@ -10,6 +10,7 @@ import { ChipStacks, Count } from './Chips';
 import { Dock } from './Dock';
 import { ChipFlights, Confetti } from './Fx';
 import { useSolo } from '../lib/mode';
+import { Handover } from './Handover';
 import { invite } from './Lobby';
 import { LeaderboardSheet } from './Leaderboard';
 import { TableFelt } from './ornaments';
@@ -182,11 +183,12 @@ export function Game({ view }: { view: RoomView }) {
           )}
         </div>
 
-        <Dock view={view} me={me} chips={chipsOf(me.id, me.chips)} order={orderOf(me.id)} dealtCount={inHand.length} won={settled && winOf(me.id) > 0} />
+        <Dock key={me.id} view={view} me={me} chips={chipsOf(me.id, me.chips)} order={orderOf(me.id)} dealtCount={inHand.length} won={settled && winOf(me.id) > 0} />
       </main>
 
       {desktop ? chatPanel && <ChatPanel /> : <ChatDrawer />}
       <LeaderboardSheet open={sheet === 'board'} onClose={() => setSheet(null)} view={view} />
+      <Handover />
       <SoundSheet open={sheet === 'sound'} onClose={() => setSheet(null)} />
       <RulesSheet open={sheet === 'rules'} onClose={() => setSheet(null)} view={view} />
       <MenuSheet open={sheet === 'menu'} onClose={() => setSheet(null)} view={view} />

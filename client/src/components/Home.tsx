@@ -6,6 +6,7 @@ import { createRoom, joinRoom, rejoin, savedSession } from '../lib/net';
 import { disk, saveProfile, toast, useStore } from '../lib/store';
 import { Avatar, Divider } from './ornaments';
 import { PlayingCard } from './PlayingCard';
+import { Icon, IconButton, Sheet } from './ui';
 
 const TRAIL: Card[] = [{ rank: 14, suit: 'H' }, { rank: 14, suit: 'S' }, { rank: 14, suit: 'D' }];
 
@@ -20,6 +21,7 @@ export function Home() {
   const [code, setCode] = useState(invited);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(() => (PAGE ? null : savedSession()));
+  const [passOpen, setPassOpen] = useState(false);
   const [dealt, setDealt] = useState(false);
   useEffect(() => {
     const t = setTimeout(() => setDealt(true), 450);
@@ -96,16 +98,17 @@ export function Home() {
           ))}
         </div>
 
-        <button type="button" className={`btn mt-5 w-full text-lg ${joining ? 'btn-quiet' : 'btn-gold'}`} disabled={busy || !reachable}
+        <button type="button" className={`btn mt-5 w-full text-lg ${joining || (PAGE && online === 'off') ? 'btn-quiet' : 'btn-gold'}`} disabled={busy || !reachable}
           onClick={() => run(() => createRoom())}>
           {PAGE ? 'Open a table for friends' : 'Open a new table'}
         </button>
         {PAGE && online === 'checking' && <p className="mt-2 text-sm text-mist" role="status">Connecting to online play…</p>}
         {PAGE && online === 'off' && (
           <p className="mt-2 text-sm leading-snug text-mist" role="status">
-            Online play isn't available to you here. Sign in to Claude, and ask the page's owner to invite you by email from Share. The computer players below work for everyone.
+            Online tables don't work from a shared link. You need an email invitation from the page's owner. Together in one place? Play on one phone.
           </p>
         )}
+        {PAGE && <button type="button" className={`btn mt-3 w-full text-lg ${online === 'off' && !joining ? 'btn-gold' : 'btn-onyx'}`} onClick={() => setPassOpen(true)}>Play together on one phone</button>}
         {tables.length > 0 && (
           <div className="mt-5">
             <h2 className="mb-1 text-mist">Open tables</h2>
@@ -140,6 +143,35 @@ export function Home() {
         {!connected && <p className="mt-3 text-center text-mist" role="status">Connecting to the server…</p>}
         <p className="mt-4 text-center text-sm text-mist">Virtual chips only, for fun.</p>
       </form>
+      <PassSheet open={passOpen} onClose={() => setPassOpen(false)} first={profile.name} />
     </main>
+  );
+}
+
+/** Names for a game where one phone goes round the table. */
+function PassSheet({ open, onClose, first }: { open: boolean; onClose: () => void; first: string }) {
+  const [names, setNames] = useState<string[]>(() => disk.get('passNames', ['', '', '']));
+  const shown = names.map((n, i) => (i === 0 && !n ? first : n));
+  const filled = shown.map((n) => n.trim()).filter(Boolean);
+  const put = (i: number, v: string) => setNames(names.map((n, j) => (j === i ? v : n)));
+  return (
+    <Sheet open={open} onClose={onClose} title="Who's playing?">
+      <p className="mb-3 leading-snug text-mist">Pass the phone round. Everyone's cards stay hidden until they say they're holding it.</p>
+      <form className="flex flex-col gap-2" onSubmit={(e) => {
+        e.preventDefault();
+        if (filled.length < 2) return toast('Add at least two names');
+        disk.set('passNames', filled);
+        void createRoom(false, filled);
+      }}>
+        {names.map((_, i) => (
+          <div key={i} className="flex items-center gap-2">
+            <input className="field" aria-label={`Player ${i + 1}`} placeholder={`Player ${i + 1}`} maxLength={14} autoComplete="off" value={shown[i]} onChange={(e) => put(i, e.target.value)} />
+            {names.length > 2 && <IconButton label={`Remove player ${i + 1}`} onClick={() => setNames(names.filter((_, j) => j !== i))}><Icon d="M6 6l12 12M18 6L6 18" /></IconButton>}
+          </div>
+        ))}
+        {names.length < 6 && <button type="button" className="btn btn-quiet" onClick={() => setNames([...names, ''])}>Add a player</button>}
+        <button className="btn btn-gold mt-2 min-h-14 text-lg">Continue</button>
+      </form>
+    </Sheet>
   );
 }

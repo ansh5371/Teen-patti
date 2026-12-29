@@ -2,7 +2,7 @@ import { motion } from 'framer-motion';
 import { useState } from 'react';
 import type { RoomView, Settings } from '../../../server/src/protocol';
 import { fmt } from '../lib/hooks';
-import { PAGE, PAGE_URL, useSolo } from '../lib/mode';
+import { PAGE, PAGE_URL, usePass, useSolo } from '../lib/mode';
 import { act, leaveRoom } from '../lib/net';
 import { toast, useStore } from '../lib/store';
 import { ChatDrawer } from './Chat';
@@ -70,6 +70,7 @@ function Toggle({ label, hint, k, s, editable }: {
 
 export function Lobby({ view }: { view: RoomView }) {
   const solo = useSolo();
+  const pass = usePass();
   const [rules, setRules] = useState(false);
   const blocked = useStore((x) => x.hostBlocked);
   const me = view.players.find((p) => p.id === view.youId)!;
@@ -116,7 +117,7 @@ export function Lobby({ view }: { view: RoomView }) {
                       <div className="text-sm text-mist">{fmt(p.chips)} chips</div>
                     </div>
                     <span className={!p.connected ? 'text-mist' : p.isHost ? 'text-gilt' : p.ready ? 'text-gilt' : 'text-mist'}>
-                      {!p.connected ? 'Offline' : p.isHost ? 'Host' : p.ready ? 'Ready' : 'Not ready'}
+                      {pass ? '' : !p.connected ? 'Offline' : p.isHost ? 'Host' : p.ready ? 'Ready' : 'Not ready'}
                     </span>
                     {me.isHost && p.id !== me.id && (
                       <button type="button" className="btn btn-quiet px-3 text-sm" onClick={() => act({ type: 'kick', playerId: p.id })}>Remove</button>
@@ -142,7 +143,7 @@ export function Lobby({ view }: { view: RoomView }) {
               <Stepper label="Starting chips" k="stackX" s={s} editable={me.isHost} />
               <Stepper label="Biggest bet" hint="Seen. Blind is half" k="maxBetX" s={s} editable={me.isHost} />
               <Stepper label="Pot limit" hint="Then everyone shows" k="potLimitX" s={s} editable={me.isHost} />
-              <Stepper label="Turn time" k="turnSeconds" s={s} editable={me.isHost} />
+              {!pass && <Stepper label="Turn time" k="turnSeconds" s={s} editable={me.isHost} />}
               <Stepper label="Blind turns" hint="Then your cards open" k="maxBlindTurns" s={s} editable={me.isHost} />
               <Toggle label="Seen players can raise" hint="Bet 4× the stake, not just 2×" k="seenRaise" s={s} editable={me.isHost} />
               <Toggle label="Rebuys" hint="Out of chips? Take a fresh stack" k="allowRebuy" s={s} editable={me.isHost} />

@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 import type { Action, PlayerView, RoomView } from '../../../server/src/protocol';
 import { fmt, useCountdown, useMedia } from '../lib/hooks';
+import { NO_CLOCK } from '../lib/mode';
 import { act } from '../lib/net';
 import { useStore } from '../lib/store';
 import { Count } from './Chips';
@@ -172,7 +173,8 @@ export function Dock({ view, me, chips, order, dealtCount, won }: {
   };
   const reaction = useStore((s) => s.reactions.filter((r) => r.playerId === me.id).at(-1));
   const myTurn = view.turn?.playerId === me.id;
-  const secs = useCountdown(myTurn ? view.turn!.endsAt : null);
+  const timed = myTurn && view.turn!.seconds < NO_CLOCK;
+  const secs = useCountdown(timed ? view.turn!.endsAt : null);
   const short = useMedia('(max-height: 520px) and (orientation: landscape)');
   const shown = Math.min(secs, view.turn?.seconds ?? 0);
   const seatedMe = me.seat !== null;
@@ -198,7 +200,7 @@ export function Dock({ view, me, chips, order, dealtCount, won }: {
         <div className="col-start-2">{me.hasCards && <MyCards me={me} view={view} order={order} dealtCount={dealtCount} won={won} />}</div>
         {seatedMe && (
           <div className="flex min-w-0 flex-col items-center gap-1 justify-self-stretch pb-2.5 text-center sm:items-start sm:pb-4 sm:pl-7 sm:text-left short:hidden">
-            {myTurn && (
+            {timed && (
               <span className={`font-display text-3xl leading-none tabular-nums sm:text-4xl ${shown <= 5 ? 'text-[#ff7b7b]' : 'text-gilt'}`} role="timer" aria-label={`${shown} seconds left`}>{shown}</span>
             )}
             {me.hasCards && <StatusBadge p={me} />}
@@ -211,7 +213,7 @@ export function Dock({ view, me, chips, order, dealtCount, won }: {
         <motion.div animate={{ borderColor: myTurn ? 'rgb(246 222 156 / .85)' : 'rgb(219 166 63 / .3)' }}
           className={`relative flex items-center rounded-t-3xl border-t bg-gradient-to-b from-[#2a1d23] to-ink px-3 pt-2.5 shadow-[0_-12px_30px_rgb(0_0_0/.45)] short:min-w-0 short:flex-1 short:rounded-2xl short:border short:p-2 md:mx-auto md:mb-3 md:min-h-20 md:max-w-3xl md:rounded-2xl md:border md:!pb-2.5 ${me.seat === null ? 'min-h-20' : 'min-h-[128px] short:min-h-0'}`}
           style={{ paddingBottom: short ? 8 : 'calc(10px + var(--safe-b))' }}>
-          {myTurn && short && <span className={`font-display mr-2 w-8 flex-none text-center text-3xl ${shown <= 5 ? 'text-[#ff7b7b]' : 'text-gilt'}`}>{shown}</span>}
+          {timed && short && <span className={`font-display mr-2 w-8 flex-none text-center text-3xl ${shown <= 5 ? 'text-[#ff7b7b]' : 'text-gilt'}`}>{shown}</span>}
           <div className="w-full"><Actions view={view} me={me} busy={busy} go={go} /></div>
         </motion.div>
       </AnimatePresence>

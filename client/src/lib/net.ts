@@ -1,7 +1,7 @@
 import type {
   Ack, Action, GameEvent, JoinRequest, RoomView, Session,
 } from '../../../server/src/protocol';
-import { PAGE, SOLO_CODE } from './mode';
+import { PAGE, PASS_CODE, SOLO_CODE } from './mode';
 import { playEvents, sound } from './sound';
 import { socket } from './socket';
 import { disk, nextId, toast, useStore } from './store';
@@ -86,14 +86,14 @@ function forget(): void {
 
 function enter(s: Session): void {
   session = s;
-  if (s.code === SOLO_CODE || !s.token) return; // the game lives in this page, so there's nothing to come back to
+  if (s.code === SOLO_CODE || s.code === PASS_CODE || !s.token) return; // the game lives in this page, so there's nothing to come back to
   tab.set(s);
   disk.set('session', s);
   if (!PAGE && location.pathname !== `/r/${s.code}`) history.replaceState(null, '', `/r/${s.code}`);
 }
 function exitToHome(): void {
   session = null;
-  useStore.setState({ view: null, chat: [], unread: 0, chatOpen: false, sideReveal: null });
+  useStore.setState({ view: null, chat: [], unread: 0, chatOpen: false, sideReveal: null, handover: null });
   if (!PAGE) history.replaceState(null, '', '/');
 }
 
@@ -106,8 +106,8 @@ async function ask<T>(p: Promise<Ack<T>>): Promise<Ack<T>> {
   }
 }
 
-export async function createRoom(vsComputer = false): Promise<void> {
-  useStore.setState({ vsComputer });
+export async function createRoom(vsComputer = false, passNames: string[] | null = null): Promise<void> {
+  useStore.setState({ vsComputer, passNames });
   const r = await ask(socket.timeout(6000).emitWithAck('create', useStore.getState().profile));
   if (r.ok) enter(r);
   else toast(r.error);
