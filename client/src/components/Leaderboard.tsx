@@ -2,7 +2,7 @@ import type { BoardRow, HandRecord, RoomView } from '../../../server/src/protoco
 import { PASS_CODE, SOLO_CODE } from '../lib/mode';
 import { fmt } from '../lib/hooks';
 import { toast } from '../lib/store';
-import { Avatar } from './ornaments';
+import { Avatar } from './Faces';
 import { copyText, Icon, ICONS, Sheet } from './ui';
 
 const signed = (n: number) => (n > 0 ? `+${fmt(n)}` : n < 0 ? `−${fmt(-n)}` : '0');

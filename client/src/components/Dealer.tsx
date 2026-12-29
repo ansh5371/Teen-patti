@@ -8,10 +8,10 @@ import { DEAL_GAP } from '../lib/sound';
 import { nextId, useStore } from '../lib/store';
 import { hush, say, spokenFor, warmUp } from '../lib/voice';
 
-type Mood = 'calm' | 'dealing' | 'cheer' | 'smirk';
+export type Mood = 'calm' | 'dealing' | 'cheer' | 'smirk';
 
 /** Munim ji, keeper of the table: drawn head and shoulders in a 120 × 120 box. */
-function Portrait({ mood, talking }: { mood: Mood; talking: boolean }) {
+export function Portrait({ mood, talking }: { mood: Mood; talking: boolean }) {
   const skin = '#a9693f';
   const dark = '#1b1214';
   const brow = mood === 'smirk' ? [-3, -9] : mood === 'cheer' ? [-4, -4] : [0, 0];
@@ -62,7 +62,7 @@ function Portrait({ mood, talking }: { mood: Mood; talking: boolean }) {
   );
 }
 
-const TONE = {
+export const TONE = {
   quiet: 'bg-ink/85 text-ivory ring-1 ring-gold/40',
   loud: 'bg-gradient-to-b from-[#fbe7ae] to-[#dba63f] font-bold text-[#35200a] shadow-[0_0_26px_4px_rgb(246_205_110/.4)]',
   cheer: 'bg-gradient-to-b from-[#fff3c9] to-[#e9b94f] font-bold text-[#35200a] shadow-[0_0_44px_12px_rgb(246_205_110/.65)]',

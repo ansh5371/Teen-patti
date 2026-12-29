@@ -215,9 +215,14 @@ const royal = () => useStore.getState().soundStyle === 'royal';
 // Raag Bhupali on D: warm and settled, with no tense notes.
 const [D, FS, A, B, D2] = [146.83, 185, 220, 246.94, 293.66];
 
+/** A short tap you can feel, on phones that allow it. */
+const buzz = (p: number | number[]) => { if (!useStore.getState().muted && navigator.userActivation?.hasBeenActive) try { navigator.vibrate?.(p); } catch { /* not allowed here */ } };
+
 export const sound = {
+  /** Heavy doors: air, then a low bronze note. */
+  doors: () => { brush(0.3, 260, 120, 0.25, 0.9, 0.16, 0.6); pluck(0.5, 73.42, 0.3); pluck(0.62, D, 0.16); },
   card: (at = 0) => play('deal', 0.16, at),
-  flip: () => play('flip', 0.3, 0.18),
+  flip: (at = 0.18) => play('flip', 0.3, at),
   pack: () => play('pack', 0.26),
   /** Timed to the moment the thrown chips land. */
   chips: (kind: 'lay' | 'bet' | 'raise', at = 0) => play(kind, kind === 'lay' ? 0.18 : 0.3, at),
@@ -232,6 +237,8 @@ export const sound = {
     play('rake', mine ? 0.34 : 0.2);
     play('bet', mine ? 0.3 : 0.16, 0.72);
     if (!mine) return;
+    buzz([40, 60, 40, 60, 140]);
+    [1.0, 1.18, 1.4].forEach((t) => play('bet', 0.16, t)); // coins settling
     if (royal()) {
       [D, FS, A, B, D2].forEach((f, i) => pluck(0.25 + i * 0.13, f, 0.3));
       [D, A, D2].forEach((f, i) => pluck(1.05 + i * 0.03, f, 0.26));
@@ -274,7 +281,8 @@ export function playEvents(events: GameEvent[], view: RoomView): void {
     } else if (e.type === 'bet') {
       if (e.kind !== 'boot') sound.chips(e.raise ? 'raise' : 'bet', 0.5);
       else if (e.playerId === view.youId) sound.chips('lay', 0.42);
-    } else if (e.type === 'seen') { if (e.playerId === view.youId) sound.flip(); }
+    } else if (e.type === 'seen') { if (e.playerId === view.youId) [0.18, 0.4, 1.25].forEach((t) => sound.flip(t)); }
+    else if (e.type === 'result') { if (view.result?.reason !== 'last-standing') [0.25, 0.6, 0.95].forEach((t) => sound.flip(t)); }
     else if (e.type === 'pack') sound.pack();
     else if (e.type === 'sideshow' && e.stage === 'asked') sound.ask();
   }

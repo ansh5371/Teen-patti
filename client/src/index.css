@@ -49,18 +49,58 @@ body {
 
 /* The room: a carved jali screen in lamplight. */
 .room {
+  position: relative;
   background:
-    radial-gradient(90% 60% at 50% 0%, rgb(219 166 63 / 0.2), transparent 70%),
-    radial-gradient(120% 90% at 50% 45%, transparent 40%, rgb(0 0 0 / 0.72)),
+    radial-gradient(70% 46% at 50% 0%, rgb(246 205 110 / 0.26), transparent 72%),
+    radial-gradient(40% 40% at 0% 100%, rgb(168 28 60 / 0.16), transparent),
+    radial-gradient(40% 40% at 100% 100%, rgb(168 28 60 / 0.16), transparent),
+    radial-gradient(120% 90% at 50% 45%, transparent 40%, rgb(0 0 0 / 0.75)),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' fill='none' stroke='%23dba63f' stroke-opacity='.1'%3E%3Cpath d='M28 0q9 19 28 28-19 9-28 28Q19 37 0 28 19 19 28 0Z'/%3E%3Cpath d='M28 13q5 10 15 15-10 5-15 15-5-10-15-15 10-5 15-15Z'/%3E%3Ccircle cx='0' cy='0' r='6'/%3E%3Ccircle cx='56' cy='0' r='6'/%3E%3Ccircle cx='0' cy='56' r='6'/%3E%3Ccircle cx='56' cy='56' r='6'/%3E%3C/svg%3E"),
     linear-gradient(#241920, #0c080a);
 }
+.mote { position: absolute; bottom: -12px; border-radius: 50%; background: radial-gradient(closest-side, #ffe9ae 30%, rgb(246 205 110 / 0.35) 45%, transparent); opacity: 0; animation: float linear infinite; will-change: transform; }
+@keyframes float { 0% { transform: translate(0, 0); opacity: 0; } 12% { opacity: 0.75; } 60% { opacity: 0.4; } 100% { transform: translate(var(--sway), -105vh); opacity: 0; } }
 
-.panel {
-  background: linear-gradient(rgb(36 26 31 / 0.96), rgb(16 11 14 / 0.97));
-  border: 1px solid rgb(219 166 63 / 0.38);
-  box-shadow: 0 18px 50px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(246 222 156 / 0.14);
+.door { background: linear-gradient(90deg, #2b1820, #1a0e13 40%, #2b1820); box-shadow: 0 0 60px rgb(0 0 0 / 0.8); }
+.door-panel { border: 2px solid rgb(219 166 63 / 0.7); border-radius: 18px; box-shadow: inset 0 0 0 5px #1a0e13, inset 0 0 0 6px rgb(219 166 63 / 0.35), inset 0 0 90px rgb(0 0 0 / 0.7);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' fill='none' stroke='%23dba63f' stroke-opacity='.24'%3E%3Cpath d='M28 0q9 19 28 28-19 9-28 28Q19 37 0 28 19 19 28 0Z'/%3E%3Cpath d='M28 13q5 10 15 15-10 5-15 15-5-10-15-15 10-5 15-15Z'/%3E%3C/svg%3E"); }
+
+.rays { border-radius: 50%; background: repeating-conic-gradient(rgb(255 226 150 / 0.5) 0 7deg, transparent 7deg 20deg); -webkit-mask: radial-gradient(closest-side, #000 20%, transparent); mask: radial-gradient(closest-side, #000 20%, transparent); }
+.rays::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 220 130 / 0.55), transparent); }
+@keyframes turn { to { rotate: 360deg; } }
+.rays { animation: turn 26s linear infinite; }
+
+/* Gold leaf lettering, with light passing over it now and then. */
+.foil {
+  color: var(--color-gilt);
+  background: linear-gradient(105deg, transparent 42%, rgb(255 255 255 / 0.95) 50%, transparent 58%) 200% 0 / 260% 100% no-repeat, linear-gradient(#fff3cd, #f0cd7d 38%, #b97f27 62%, #f6de9c 78%, #dba63f);
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  animation: shine 6s ease-in-out infinite;
+  filter: drop-shadow(0 2px 0 #6b430f) drop-shadow(0 10px 22px rgb(0 0 0 / 0.6));
 }
+/* The same leaf without the moving light, for things that stay on screen all game. */
+.foil-still { animation: none; filter: drop-shadow(0 1px 0 #6b430f); }
+@keyframes shine { 0%, 45% { background-position: 200% 0, 0 0; } 75%, 100% { background-position: -100% 0, 0 0; } }
+
+/* Lacquer with a double gilt rule, used for name plates and frames. */
+.plate {
+  background: linear-gradient(#2d2128, #120c0f 60%, #0b0709);
+  box-shadow: inset 0 0 0 1px rgb(219 166 63 / 0.75), inset 0 0 0 3px #120c0f, inset 0 0 0 3.5px rgb(246 222 156 / 0.28), 0 6px 14px rgb(0 0 0 / 0.5);
+}
+.plate-turn { box-shadow: inset 0 0 0 1.5px #f6de9c, inset 0 0 0 3px #120c0f, inset 0 0 0 3.5px rgb(246 222 156 / 0.6), 0 0 18px rgb(246 205 110 / 0.45); }
+
+/* Dialogs and forms: the same lacquer and double gilt rule as the plates. */
+.panel {
+  background: linear-gradient(rgb(40 28 34 / 0.95), rgb(16 11 14 / 0.97));
+  border: 1px solid rgb(219 166 63 / 0.6);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.6), inset 0 0 0 4px rgb(12 8 10 / 0.7), inset 0 0 0 5px rgb(246 222 156 / 0.16), inset 0 30px 60px rgb(246 205 110 / 0.05);
+}
+
+/* Betting areas stitched into the felt in gold thread. */
+.lane { background: linear-gradient(rgb(0 0 0 / 0.2), rgb(0 0 0 / 0.34)); box-shadow: inset 0 0 0 1.5px rgb(234 199 114 / 0.55), inset 0 0 0 5px rgb(0 0 0 / 0.12), inset 0 0 0 6px rgb(234 199 114 / 0.2); }
+.lane-next { box-shadow: inset 0 0 0 1.5px #f6de9c, inset 0 0 0 5px rgb(0 0 0 / 0.12), inset 0 0 0 6px rgb(234 199 114 / 0.4), inset 0 0 34px rgb(246 205 110 / 0.22); }
+.lane-won { background: linear-gradient(rgb(246 205 110 / 0.3), rgb(219 166 63 / 0.14)); box-shadow: inset 0 0 0 2px #f6de9c, 0 0 34px 6px rgb(246 205 110 / 0.5); }
+@media (hover: hover) { .lane:hover:not(:disabled) { background: linear-gradient(rgb(246 222 156 / 0.13), rgb(0 0 0 / 0.2)); } }
 
 /* ── Buttons ─────────────────────────────────────────── */
 /* In a layer, so Tailwind utilities on an element can still override them. */
@@ -86,17 +126,18 @@ body {
 .btn-gold {
   color: #35200a;
   background: linear-gradient(#fbe7ae, #dba63f 55%, #bb8226);
-  box-shadow: inset 0 1px 0 #fff6d8, inset 0 -2px 0 rgb(90 50 0 / 0.35), 0 6px 16px rgb(0 0 0 / 0.4);
+  box-shadow: inset 0 1px 0 #fff6d8, inset 0 -2px 0 rgb(90 50 0 / 0.35), inset 0 0 0 3px rgb(255 240 195 / 0.28), inset 0 0 0 4px rgb(110 65 5 / 0.32), 0 6px 16px rgb(0 0 0 / 0.4);
+  text-shadow: 0 1px 0 rgb(255 246 216 / 0.6);
 }
 .btn-onyx {
   color: var(--color-gilt);
   background: linear-gradient(#3a2c33, #1a1216);
-  box-shadow: inset 0 0 0 1px rgb(219 166 63 / 0.55), 0 6px 16px rgb(0 0 0 / 0.35);
+  box-shadow: inset 0 0 0 1px rgb(219 166 63 / 0.65), inset 0 0 0 3px #1d1418, inset 0 0 0 4px rgb(246 222 156 / 0.16), inset 0 12px 18px rgb(255 235 190 / 0.05), 0 6px 16px rgb(0 0 0 / 0.35);
 }
 .btn-ruby {
   color: #ffe9e4;
   background: linear-gradient(#b52544, #7d1430);
-  box-shadow: inset 0 0 0 1px rgb(255 190 170 / 0.35), 0 6px 16px rgb(0 0 0 / 0.35);
+  box-shadow: inset 0 0 0 1px rgb(246 205 150 / 0.55), inset 0 0 0 3px rgb(90 10 30 / 0.8), inset 0 0 0 4px rgb(255 210 180 / 0.2), 0 6px 16px rgb(0 0 0 / 0.35);
 }
 .btn-quiet { color: var(--color-gilt); background: rgb(246 222 156 / 0.07); box-shadow: inset 0 0 0 1px rgb(219 166 63 / 0.3); }
 @media (hover: hover) {
@@ -139,6 +180,13 @@ body {
 .card3d-front { transform: rotateY(180deg); }
 .card-won .card3d-front { box-shadow: 0 0 0 2px #f6de9c, 0 0 22px 5px rgb(246 205 110 / 0.75); }
 
+/* Light running across the gilt when a card turns up. */
+.card3d-front::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(112deg, transparent 40%, rgb(255 238 190 / 0.42) 50%, transparent 60%) 220% 0 / 260% 100% no-repeat; }
+.card3d-inner.up .card3d-front::before { animation: sweep 1s ease-out 0.35s 1 both; animation-delay: calc(var(--flip, 0s) + 0.4s); }
+.card-won .card3d-inner.up .card3d-front::before { animation: sweep 1.7s ease-in-out infinite; }
+@keyframes sweep { from { background-position: 220% 0; } to { background-position: -120% 0; } }
+.tilt { transform: perspective(760px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform 0.25s ease-out; }
+
 /* ── Turn clock ──────────────────────────────────────── */
 @keyframes drain { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 1; } }
 @keyframes warm { 0%, 65% { stroke: #f6de9c; } 80%, 100% { stroke: #ff5a5f; } }
@@ -150,6 +198,6 @@ body {
 .no-select { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .turn-glow { animation: none; }
+  .turn-glow, .foil, .rays, .mote, .card3d-front::before { animation: none !important; }
   .card3d-inner { transition-duration: 0.01s; }
 }

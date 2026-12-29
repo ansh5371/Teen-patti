@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Action, JoinRequest } from './protocol.js';
+import type { Action, AndarAction, JoinRequest } from './protocol.js';
 
 /** Nothing from a client is trusted until it has been through one of these. */
 
@@ -13,6 +13,7 @@ export const createSchema = z.object({
   avatar,
   /** Set to play this many computer players at once */
   rivals: z.number().int().min(1).max(5).optional(),
+  game: z.literal('andar').optional(),
 });
 
 export const joinSchema: z.ZodType<JoinRequest> = z.object({
@@ -22,6 +23,11 @@ export const joinSchema: z.ZodType<JoinRequest> = z.object({
   token: z.string().max(64).optional(),
   spectate: z.boolean().optional(),
 });
+
+export const andarSchema: z.ZodType<AndarAction> = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('bet'), spot: z.enum(['andar', 'bahar', 'c5', 'c10', 'c20', 'c21']), amount: z.number().int().positive().max(1000) }),
+  ...(['clear', 'repeat', 'ready', 'next', 'rebuy'] as const).map((t) => z.object({ type: z.literal(t) })),
+] as never);
 
 const settings = z.object({
   boot: z.number().int().min(1).max(10_000),

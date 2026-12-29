@@ -5,7 +5,10 @@ import { fmt, useCountdown, useMedia } from '../lib/hooks';
 import type { Pt } from '../lib/layout';
 import { NO_CLOCK } from '../lib/mode';
 import { act } from '../lib/net';
+import { strength } from '../lib/odds';
 import { useStore } from '../lib/store';
+import { Avatar } from './Faces';
+import { Divider } from './ornaments';
 import { Count } from './Chips';
 import { dealDelay, DealerChip, Reaction, StatusBadge, TurnAvatar } from './Seat';
 import { PlayingCard } from './PlayingCard';
@@ -17,7 +20,9 @@ const HOLD_MS = 450;
  * nothing, because looking doubles the price of every bet and can't be undone.
  * Once seen, a tap turns them face down again to hide them from your neighbour.
  */
-function MyCards({ me, view, order, dealtCount, won, throwFrom }: {
+function MyCards({ me, view, order, dealtCount, won, throwFrom, fresh }: {
+  /** They were turned up a moment ago: two quickly, then the last one slowly */
+  fresh: boolean;
   me: PlayerView; view: RoomView; order: number; dealtCount: number; won: boolean; throwFrom: Pt;
 }) {
   const live = useStore((s) => s.dealtHand === view.handNo);
@@ -26,6 +31,8 @@ function MyCards({ me, view, order, dealtCount, won, throwFrom }: {
   const timer = useRef(0);
   /** Letting go after a hold also fires a click, which must not hide the cards again */
   const justPeeked = useRef(false);
+  const tilt = useRef<HTMLButtonElement>(null);
+  const level = () => { tilt.current?.style.removeProperty('--rx'); tilt.current?.style.removeProperty('--ry'); };
   useEffect(() => setHidden(false), [view.handNo, view.phase]);
   useEffect(() => () => clearTimeout(timer.current), []);
   const canSee = !!view.legal?.see;
@@ -33,7 +40,13 @@ function MyCards({ me, view, order, dealtCount, won, throwFrom }: {
   const packed = me.status === 'packed';
 
   return (
-    <button type="button" className={`no-select relative mb-2 flex cursor-pointer touch-manipulation justify-center rounded-2xl transition-[filter] duration-300 ${packed ? 'brightness-50 saturate-50' : ''}`}
+    <button type="button" className={`tilt no-select relative mb-2 flex cursor-pointer touch-manipulation justify-center rounded-2xl ${packed ? 'brightness-50 saturate-50' : ''}`}
+      ref={tilt} onPointerMove={(e) => {
+        if (e.pointerType !== 'mouse') return;
+        const b = e.currentTarget.getBoundingClientRect();
+        tilt.current?.style.setProperty('--ry', `${((e.clientX - b.left) / b.width - 0.5) * 22}deg`);
+        tilt.current?.style.setProperty('--rx', `${(0.5 - (e.clientY - b.top) / b.height) * 16}deg`);
+      }}
       aria-label={canSee ? 'Your cards, face down. Hold to see them' : me.cards ? `Your cards: ${me.handName}. Tap to ${hidden ? 'show' : 'hide'}` : 'Your cards'}
       onPointerDown={() => {
         justPeeked.current = false;
@@ -41,7 +54,7 @@ function MyCards({ me, view, order, dealtCount, won, throwFrom }: {
         setHolding(true);
         timer.current = window.setTimeout(() => { setHolding(false); justPeeked.current = true; void act({ type: 'see' }); }, HOLD_MS);
       }}
-      onPointerUp={stop} onPointerLeave={stop} onPointerCancel={stop} onContextMenu={(e) => e.preventDefault()}
+      onPointerUp={stop} onPointerLeave={() => { stop(); level(); }} onPointerCancel={stop} onContextMenu={(e) => e.preventDefault()}
       onClick={() => { if (!justPeeked.current && me.cards && view.phase === 'hand') setHidden((h) => !h); }}>
       {[0, 1, 2].map((i) => (
         <motion.div key={`${view.handNo}-${i}`} style={{ marginInline: 'calc(var(--card-w) * -0.11)', zIndex: i }}
@@ -50,7 +63,7 @@ function MyCards({ me, view, order, dealtCount, won, throwFrom }: {
           transition={live && view.turn?.turnId === 1 && !holding && !me.cards
             ? { delay: dealDelay(order, i, dealtCount), type: 'spring', stiffness: 170, damping: 22, opacity: { delay: dealDelay(order, i, dealtCount), duration: 0.05 } }
             : { type: 'spring', stiffness: 300, damping: 24 }}>
-          <PlayingCard card={me.cards?.[i] ?? null} faceUp={!hidden} width="var(--card-w)" won={won} delay={i * 0.1} />
+          <PlayingCard card={me.cards?.[i] ?? null} faceUp={!hidden} width="var(--card-w)" won={won} delay={fresh ? [0.05, 0.3, 0.8][i] : i * 0.1} slow={fresh && i === 2} />
         </motion.div>
       ))}
       {holding && (
@@ -128,9 +141,10 @@ function Actions({ view, me, busy, go }: { view: RoomView; me: PlayerView; busy:
   if (!l.pack || !turn) {
     return (
       <div className={`${row} items-center`}>
-        <p className="min-w-0 flex-1 truncate text-center text-lg text-mist">
-          {view.sideShow ? `Side show: waiting for ${actor?.name}` : `${actor?.name ?? 'Someone'} is thinking`}
-        </p>
+        <div className="flex min-w-0 flex-1 items-center justify-center gap-3 text-lg text-mist">
+          {actor && <motion.div key={actor.id} className="flex-none max-[340px]:hidden" initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}><Avatar avatar={actor.avatar} size={44} /></motion.div>}
+          <span className="leading-tight text-balance">{view.sideShow ? `Side show: waiting for ${actor?.name}` : `${actor?.name ?? 'Someone'} is thinking`}</span>
+        </div>
         {see}
       </div>
     );
@@ -164,6 +178,16 @@ function Actions({ view, me, busy, go }: { view: RoomView; me: PlayerView; busy:
   );
 }
 
+/** How your hand does against any single hand someone else could hold. */
+function Strength({ pct, late }: { pct: number; late: boolean }) {
+  return (
+    <div className="mt-1 w-[84px] max-w-full" title="Out of every hand another player could hold">
+      <div className="h-1 overflow-hidden rounded-full bg-white/10"><motion.div className="h-full rounded-full bg-gradient-to-r from-[#8f5d18] to-gilt" initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ duration: 0.7, delay: late ? 2.1 : 0 }} /></div>
+      <div className="mt-0.5 text-[13px] leading-tight whitespace-nowrap text-gilt">Beats {pct > 99 ? pct.toFixed(1) : Math.round(pct)}%</div>
+    </div>
+  );
+}
+
 export function Dock({ view, me, chips, order, dealtCount, won, throwFrom }: {
   /** Offset from this hand to the dealer */
   throwFrom: Pt;
@@ -177,6 +201,12 @@ export function Dock({ view, me, chips, order, dealtCount, won, throwFrom }: {
     setBusy(false);
   };
   const reaction = useStore((s) => s.reactions.filter((r) => r.playerId === me.id).at(-1));
+  const open = !!me.cards && view.phase === 'hand';
+  const wasOpen = useRef(open);
+  const openedAt = useRef(0);
+  if (open && !wasOpen.current) openedAt.current = Date.now();
+  wasOpen.current = open;
+  const fresh = Date.now() - openedAt.current < 2400;
   const myTurn = view.turn?.playerId === me.id;
   const timed = myTurn && view.turn!.seconds < NO_CLOCK;
   const secs = useCountdown(timed ? view.turn!.endsAt : null);
@@ -191,7 +221,7 @@ export function Dock({ view, me, chips, order, dealtCount, won, throwFrom }: {
           <div className="relative flex flex-col items-center gap-0.5 justify-self-start pb-1.5 pl-1 sm:flex-row sm:gap-3 sm:justify-self-end sm:pr-7 sm:pb-3 short:flex-row short:gap-2 short:p-0">
             <div className="rounded-full transition-shadow duration-500" style={{ boxShadow: won ? '0 0 46px 20px rgb(246 205 110 / .7)' : undefined }}>
               <div className="relative">
-                <TurnAvatar p={me} view={view} size={short ? 40 : 50} />
+                <TurnAvatar p={me} view={view} size={short ? 42 : 58} />
                 {view.dealerId === me.id && <DealerChip className="-top-1 -right-2" />}
               </div>
             </div>
@@ -202,22 +232,29 @@ export function Dock({ view, me, chips, order, dealtCount, won, throwFrom }: {
             <div className="absolute top-6 left-8"><Reaction r={reaction} /></div>
           </div>
         )}
-        <div className="col-start-2">{me.hasCards && <MyCards me={me} view={view} order={order} dealtCount={dealtCount} won={won} throwFrom={throwFrom} />}</div>
+        <div className="col-start-2">{me.hasCards && <MyCards me={me} view={view} order={order} dealtCount={dealtCount} won={won} throwFrom={throwFrom} fresh={fresh} />}</div>
         {seatedMe && (
           <div className="flex min-w-0 flex-col items-center gap-1 justify-self-stretch pb-2.5 text-center sm:items-start sm:pb-4 sm:pl-7 sm:text-left short:hidden">
             {timed && (
               <span className={`font-display text-3xl leading-none tabular-nums sm:text-4xl ${shown <= 5 ? 'text-[#ff7b7b]' : 'text-gilt'}`} role="timer" aria-label={`${shown} seconds left`}>{shown}</span>
             )}
             {me.hasCards && <StatusBadge p={me} />}
-            <span className="max-w-full text-sm leading-tight text-ivory sm:text-base">{me.cards ? me.handName : view.legal?.see ? 'Hold to look' : ''}</span>
+            {me.cards ? (
+              // Say nothing until the last card has turned.
+              <motion.div key={`${view.handNo}${me.handName}`} className="max-w-full leading-tight" initial={fresh ? { opacity: 0, y: 6 } : false} animate={{ opacity: 1, y: 0 }} transition={{ delay: fresh ? 1.9 : 0 }}>
+                <div className="text-sm text-ivory sm:text-base">{me.handName}</div>
+                {open && me.status === 'seen' && <Strength pct={strength(me.cards)} late={fresh} />}
+              </motion.div>
+            ) : <span className="text-sm leading-tight text-ivory sm:text-base">{view.legal?.see ? 'Hold to look' : ''}</span>}
           </div>
         )}
       </div>
 
       <AnimatePresence initial={false}>
         <motion.div animate={{ borderColor: myTurn ? 'rgb(246 222 156 / .85)' : 'rgb(219 166 63 / .3)' }}
-          className={`relative flex items-center rounded-t-3xl border-t bg-gradient-to-b from-[#2a1d23] to-ink px-3 pt-2.5 shadow-[0_-12px_30px_rgb(0_0_0/.45)] short:min-w-0 short:flex-1 short:rounded-2xl short:border short:p-2 md:mx-auto md:mb-3 md:min-h-20 md:max-w-3xl md:rounded-2xl md:border md:!pb-2.5 ${me.seat === null ? 'min-h-20' : 'min-h-[128px] short:min-h-0'}`}
+          className={`relative flex items-center rounded-t-3xl border-t bg-gradient-to-b from-[#2f2027] to-ink px-3 pt-3 shadow-[0_-12px_30px_rgb(0_0_0/.45)] short:min-w-0 short:flex-1 short:rounded-2xl short:border short:p-2 md:mx-auto md:mb-3 md:min-h-20 md:max-w-3xl md:rounded-2xl md:border md:!pb-2.5 ${me.seat === null ? 'min-h-20' : 'min-h-[128px] short:min-h-0'}`}
           style={{ paddingBottom: short ? 8 : 'calc(10px + var(--safe-b))' }}>
+          <Divider className="pointer-events-none absolute -top-2 left-1/2 w-44 -translate-x-1/2 short:hidden" />
           {timed && short && <span className={`font-display mr-2 w-8 flex-none text-center text-3xl ${shown <= 5 ? 'text-[#ff7b7b]' : 'text-gilt'}`}>{shown}</span>}
           <div className="w-full"><Actions view={view} me={me} busy={busy} go={go} /></div>
         </motion.div>

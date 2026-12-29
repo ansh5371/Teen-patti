@@ -1,5 +1,6 @@
 import type { Ack, Action, GameEvent, RoomView, Session } from '../../../server/src/protocol';
 import { REACTIONS } from '../../../server/src/protocol';
+import { AndarTable } from '../../../server/src/andar';
 import { RuleError } from '../../../server/src/game/hand';
 import { Room, type Connection } from '../../../server/src/room';
 import { actionSchema, chatSchema, createSchema, joinSchema, limiter } from '../../../server/src/validate';
@@ -23,6 +24,7 @@ const fire = (event: string, ...args: unknown[]) => handlers.get(event)?.(...arg
 const bad = (error: string): Reply => ({ ok: false, code: 'BAD_REQUEST', error });
 
 let room: Room | null = null; // set when the table runs here
+let andar: AndarTable | null = null; // or this, for Andar Bahar
 let hosting = false;
 let me = '';
 let sweeper = 0;
@@ -61,6 +63,8 @@ function closeTable(): void {
   useStore.setState({ handover: null });
   room?.close();
   room = null;
+  andar?.close();
+  andar = null;
 }
 
 function openTable(raw: unknown, solo: boolean): Reply {
@@ -281,13 +285,22 @@ function endGuest(): void {
   unwatch = null;
 }
 function leaveAny(): Reply {
-  if (room) closeTable();
+  if (room || andar) closeTable();
   else if (guestAt) { void live.ask({ op: 'leave' }).catch(() => {}); endGuest(); }
   return { ok: true };
 }
 
 async function call(op: string, arg: any): Promise<Reply> {
   if (op === 'create') {
+    if (arg.game === 'andar') return guarded(() => {
+      const p = createSchema.safeParse(arg);
+      if (!p.success) return bad('Enter a name first');
+      leaveAny();
+      andar = new AndarTable(SOLO_CODE);
+      me = andar.join(p.data, local).id;
+      return { ok: true, code: SOLO_CODE, token: '', playerId: me } satisfies Reply & Session;
+    });
+    if (op === 'create' && andar) closeTable();
     const { vsComputer: solo, passNames } = useStore.getState();
     if (passNames) return openPass(passNames);
     if (!solo && !(await live.connect)) return bad('This page can’t connect to friends here');
@@ -295,6 +308,7 @@ async function call(op: string, arg: any): Promise<Reply> {
   }
   if (op === 'join') return joinFriend(arg);
   if (op === 'leave') return leaveAny();
+  if (op === 'andarAct') return andar ? guarded(() => { andar!.act(me, arg); return { ok: true }; }) : bad('You are not at a table');
   if (!room) return live.ask({ op, arg });
   const r = room;
   return guarded(() => {

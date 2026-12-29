@@ -1,5 +1,5 @@
 import type {
-  Ack, Action, GameEvent, JoinRequest, RoomView, Session,
+  Ack, Action, AndarAction, GameEvent, JoinRequest, RoomView, Session,
 } from '../../../server/src/protocol';
 import { PAGE, PASS_CODE, SOLO_CODE } from './mode';
 import { playEvents, sound } from './sound';
@@ -43,6 +43,7 @@ socket.on('state', ({ view, events }) => {
   listeners.forEach((fn) => fn(events, view));
 });
 
+socket.on('andar', (andar) => useStore.setState({ andar, clockOffset: andar.now - Date.now() }));
 socket.on('chatHistory', (chat) => useStore.setState({ chat, unread: 0 }));
 socket.on('chat', (m) => {
   const s = useStore.getState();
@@ -93,7 +94,7 @@ function enter(s: Session): void {
 }
 function exitToHome(): void {
   session = null;
-  useStore.setState({ view: null, chat: [], unread: 0, chatOpen: false, sideReveal: null, handover: null });
+  useStore.setState({ view: null, andar: null, chat: [], unread: 0, chatOpen: false, sideReveal: null, handover: null });
   if (!PAGE) history.replaceState(null, '', '/');
 }
 
@@ -114,6 +115,19 @@ export async function createRoom(vsComputer = false, passNames: string[] | null 
   }));
   if (r.ok) enter(r);
   else toast(r.error);
+}
+
+/** Andar Bahar needs no second player: sit down, start, and friends can join whenever. */
+export async function openAndar(): Promise<void> {
+  const r = await ask(socket.timeout(6000).emitWithAck('create', { ...useStore.getState().profile, game: 'andar' }));
+  if (!r.ok) return toast(r.error);
+  enter(r);
+  if (!PAGE) history.replaceState(null, '', `/r/${r.code}?g=andar`); // so a copied link names the right game
+}
+export async function andarAct(a: AndarAction): Promise<boolean> {
+  const r = await ask(socket.timeout(6000).emitWithAck('andarAct', a));
+  if (!r.ok) toast(r.error);
+  return r.ok;
 }
 
 export async function joinRoom(code: string, spectate = false): Promise<void> {

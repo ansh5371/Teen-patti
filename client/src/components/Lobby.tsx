@@ -6,17 +6,18 @@ import { PAGE, PAGE_URL, usePass, useSolo } from '../lib/mode';
 import { act, leaveRoom } from '../lib/net';
 import { toast, useStore } from '../lib/store';
 import { ChatDrawer } from './Chat';
-import { Avatar, Divider } from './ornaments';
+import { Avatar } from './Faces';
+import { Divider } from './ornaments';
 import { LeaderboardSheet } from './Leaderboard';
 import { RulesSheet } from './Sheets';
 import { copyText, Icon, ICONS } from './ui';
 
-export const inviteLink = (code: string) => (PAGE ? `${PAGE_URL}#${code}` : `${location.origin}/r/${code}`);
-export async function invite(code: string): Promise<void> {
-  const url = inviteLink(code);
+export const inviteLink = (code: string, game = 'Teen Patti') => (PAGE ? `${PAGE_URL}#${code}` : `${location.origin}/r/${code}${game === 'Andar Bahar' ? '?g=andar' : ''}`);
+export async function invite(code: string, game = 'Teen Patti'): Promise<void> {
+  const url = inviteLink(code, game);
   if (navigator.share && matchMedia('(pointer: coarse)').matches) {
     try {
-      await navigator.share({ title: 'Teen Patti', text: `Join my Teen Patti table: ${code}`, url });
+      await navigator.share({ title: game, text: `Join my ${game} table: ${code}`, url });
       return;
     } catch (e) {
       if ((e as Error).name === 'AbortError') return;

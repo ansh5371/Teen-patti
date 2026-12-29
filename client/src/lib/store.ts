@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { ChatMessage, GameEvent, RoomView } from '../../../server/src/protocol';
+import type { ChatMessage, GameEvent, AndarView, RoomView } from '../../../server/src/protocol';
 
 export interface Profile { name: string; avatar: number }
 export type SoundStyle = 'casino' | 'royal';
@@ -9,6 +9,9 @@ export type SideReveal = Extract<GameEvent, { type: 'sideshowReveal' }>;
 interface State {
   connected: boolean;
   view: RoomView | null;
+  andar: AndarView | null;
+  /** Which game the front door is showing */
+  game: 'teen' | 'andar';
   /** serverClock - ourClock, in ms */
   clockOffset: number;
   chat: ChatMessage[];
@@ -62,6 +65,8 @@ export const disk = {
 export const useStore = create<State>(() => ({
   connected: false,
   view: null,
+  andar: null,
+  game: disk.get<'teen' | 'andar'>('game', 'teen'),
   clockOffset: 0,
   chat: [],
   unread: 0,

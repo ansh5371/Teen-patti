@@ -2,6 +2,11 @@
 
 Real-time Teen Patti for 2–6 friends, on phones and desktops. React + TypeScript + Tailwind + Framer Motion on the front, Node + Express + Socket.IO behind it. Virtual chips only, for fun: no payments, no cash-out.
 
+
+## Andar Bahar
+
+The second game, picked on the front page. The dealer turns up a joker, then deals to Andar and Bahar in turn until a card matches its rank. Bet on a side, on how many cards it takes, or both. One person can start alone and friends join by link at any time: with company, betting closes 12 seconds after the first person is ready and rounds start by themselves. The rules live in `server/src/andar.ts` (payouts in `protocol.ts`), and `server/test/andar.test.ts` checks that every bet returns between 94% and 100% over time.
+
 ## Play tonight
 
 You need [Node.js](https://nodejs.org) 20.19+ (22 LTS is a good pick). In this folder:

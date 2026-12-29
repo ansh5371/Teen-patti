@@ -4,7 +4,7 @@ import { REACTIONS } from '../lib/reactions';
 import { useSolo } from '../lib/mode';
 import { sendChat, sendReaction } from '../lib/net';
 import { setChatPanel, useStore } from '../lib/store';
-import { Avatar } from './ornaments';
+import { Avatar } from './Faces';
 import { Icon, IconButton, ICONS } from './ui';
 
 function Messages() {

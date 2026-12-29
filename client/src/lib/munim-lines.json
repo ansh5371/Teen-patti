@@ -19,7 +19,9 @@
     { "t": "{f} Quite mad. I love it.", "v": "Raising blind. Quite mad. I love it." },
     { "t": "{f} Brave, or foolish?", "v": "Without looking? Brave, or foolish?" }
   ],
-  "limit": [{ "t": "{f} We are close to the pot limit.", "v": "Careful now. We are close to the pot limit." }],
+  "limit": [
+    { "t": "{f} We are close to the pot limit.", "v": "Careful now. We are close to the pot limit." }
+  ],
   "allin": [
     { "t": "{f} Every last chip.", "v": "All in! Every last chip." },
     { "t": "{f} Somebody hold my tea.", "v": "All in! Somebody hold my tea." }
@@ -47,7 +49,9 @@
     { "t": "{n} again! {k} in a row. Would somebody please stop this person?", "v": "Again? Would somebody please stop this person?" },
     { "t": "{n} is on fire! {k} straight wins.", "v": "On fire tonight! The rest of you, wake up." }
   ],
-  "tie": [{ "t": "A tie! {n} share the pot. How romantic.", "v": "A tie! You share the pot. How romantic." }],
+  "tie": [
+    { "t": "A tie! {n} share the pot. How romantic.", "v": "A tie! You share the pot. How romantic." }
+  ],
   "roast": [
     { "t": "{n}, your chips have left you. They asked me not to say where.", "v": "Your chips have left you. They asked me not to say where." },
     { "t": "{n}, finished already? My tea lasted longer than that stack.", "v": "Finished already? My tea lasted longer than that stack." },
@@ -81,5 +85,36 @@
     { "t": "", "v": "One stays, and one goes." },
     { "t": "", "v": "And that settles that." }
   ],
-  "hello": [{ "t": "", "v": "Good evening. I run this table." }]
+  "hello": [
+    { "t": "", "v": "Good evening. I run this table." }
+  ],
+  "trail": [
+    { "t": "A trail! {n} takes {a} with {h}. Everybody, stand up!", "v": "A trail! Three of a kind. Everybody, stand up!" },
+    { "t": "{h}! In all my years. {a} goes to {n}.", "v": "A trail! In all my years, I have seen very few of those." }
+  ],
+  "pure": [
+    { "t": "{h}! That is royalty. {n} takes {a}.", "v": "A pure sequence! That, ladies and gentlemen, is royalty." }
+  ],
+  "abOpen": [
+    { "t": "Andar or Bahar? Place your chips.", "v": "Which side will it be? Place your chips, please." },
+    { "t": "The joker is {c}. Where will its twin land?", "v": "There is your joker. Now, where will its twin land?" },
+    { "t": "{c}. Choose your side. I am in no hurry.", "v": "Choose your side. I am in no hurry." }
+  ],
+  "abClose": [
+    { "t": "No more bets.", "v": "No more bets, please." },
+    { "t": "Hands off the chips. Here we go.", "v": "Hands off the chips. Here we go." }
+  ],
+  "abLong": [
+    { "t": "What a run. My hands are getting tired.", "v": "What a run. My hands are getting tired." }
+  ],
+  "abWin": [
+    { "t": "{s}! Exactly as you said. {a} to you.", "v": "Exactly as you said. Well played." },
+    { "t": "{s}! You read my mind. {a} is yours.", "v": "You read my mind. The chips are yours." },
+    { "t": "{s}! A fine call. Collect your {a}.", "v": "A fine call. Collect your chips." }
+  ],
+  "abLose": [
+    { "t": "{s}. The house thanks you.", "v": "Not this time. The house thanks you." },
+    { "t": "{s} it is. So close, my friend.", "v": "So close, my friend. So close." },
+    { "t": "{s}. The other side sends its regards.", "v": "The other side sends its regards." }
+  ]
 }

@@ -11,7 +11,7 @@ export const BOTS: Style[] = [
   { name: 'Priya', avatar: 5, brave: 0.35, blind: 0.45 },
   { name: 'Kabir', avatar: 1, brave: 0.75, blind: 0.8 },
   { name: 'Meera', avatar: 3, brave: 0.2, blind: 0.3 },
-  { name: 'Rohan', avatar: 2, brave: 0.55, blind: 0.65 },
+  { name: 'Rohan', avatar: 6, brave: 0.55, blind: 0.65 },
   { name: 'Zoya', avatar: 4, brave: 0.45, blind: 0.5 },
 ];
 
@@ -67,7 +67,7 @@ export function decide(view: RoomView, s: Style): Action | null {
 /** Puts a computer player in an empty seat and plays it for as long as it sits there. */
 export function seatBot(r: Room): void {
   const taken = new Set([...r.members.values()].map((m) => m.name));
-  const free = [...BOTS, { ...BOTS[0], name: 'Arjun' }].filter((b) => !taken.has(b.name));
+  const free = [...BOTS, { ...BOTS[3], name: 'Arjun', avatar: 0 }].filter((b) => !taken.has(b.name));
   const s = free[Math.floor(Math.random() * free.length)] ?? BOTS[0];
   let done = '';
   let id = '';

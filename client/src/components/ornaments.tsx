@@ -156,31 +156,3 @@ export const TableFelt = memo(function TableFelt({ w, h, compact }: { w: number;
     </svg>
   );
 });
-
-/** Avatars: a gem-coloured lotus medallion holding the player's initial. */
-const GEMS: [string, string][] = [
-  ['#c62a4b', '#5c0c22'], ['#1f6fb0', '#0b2b57'], ['#d9772b', '#6d2a08'], ['#6a3fa8', '#2a1455'],
-  ['#1c9480', '#073f3b'], ['#c23d8e', '#561142'], ['#7b8f2c', '#333e0c'], ['#5b6b7c', '#212b38'],
-];
-export function Avatar({ name, avatar, size }: { name: string; avatar: number; size: number | string }) {
-  const [a, b] = GEMS[avatar % GEMS.length];
-  const id = `gem${avatar}`;
-  return (
-    <svg viewBox="-50 -50 100 100" style={{ width: size, height: size, display: 'block' }} aria-hidden>
-      <defs>
-        <radialGradient id={id} cx=".4" cy=".3" r=".85"><stop stopColor={a} /><stop offset="1" stopColor={b} /></radialGradient>
-        <linearGradient id="avrim" x1="0" y1="0" x2="1" y2="1">
-          <stop stopColor="#fbe7ae" /><stop offset=".5" stopColor="#b97f27" /><stop offset="1" stopColor="#f0cd7d" />
-        </linearGradient>
-      </defs>
-      <circle r="50" fill="url(#avrim)" />
-      <circle r="45.5" fill={`url(#${id})`} />
-      <g fill="none" stroke="#f6de9c" strokeOpacity=".5">
-        {Array.from({ length: 12 }, (_, i) => <path key={i} d={petal(30, 44, 7)} transform={`rotate(${i * 30})`} />)}
-      </g>
-      <text textAnchor="middle" y="15" fontSize="44" fill="#fdf1cc" fontFamily="var(--font-display)">
-        {([...name][0] ?? '?').toUpperCase()}
-      </text>
-    </svg>
-  );
-}

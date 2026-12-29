@@ -181,7 +181,34 @@ export type ErrorCode = 'NO_ROOM' | 'SESSION_EXPIRED' | 'BAD_REQUEST' | 'RULE' |
 export type Ack<T = object> = ({ ok: true } & T) | { ok: false; code: ErrorCode; error: string };
 export type Session = { code: string; token: string; playerId: string };
 
+// ───────────────────────── Andar Bahar ─────────────────────────
+export type Side = 'andar' | 'bahar';
+/** The two sides, then bets on how many cards it takes: 1 to 5, 6 to 10, 11 to 20, 21 or more */
+export type Spot = Side | 'c5' | 'c10' | 'c20' | 'c21';
+export const ANDAR_CHIPS = [10, 50, 100, 500, 1000];
+/**
+ * What a winning chip brings back, itself included. Andar gets the first card, so it
+ * wins slightly more often (51.5%) and pays slightly less. The rest are bets on how
+ * many cards it takes, priced just under their true odds.
+ */
+export const ANDAR_PAYS: Record<Spot, number> = { andar: 1.9, bahar: 2, c5: 3.5, c10: 4.5, c20: 3.2, c21: 4.5 };
+export interface AndarPlayer {
+  id: string; name: string; avatar: number; chips: number; bets: Partial<Record<Spot, number>>;
+  ready: boolean; won: number; topUps: number; connected: boolean; canRepeat: boolean;
+}
+export interface AndarView {
+  code: string; phase: 'bet' | 'deal' | 'done'; round: number;
+  joker: Card; andar: Card[]; bahar: Card[]; winner: Side | null; count: Spot | null;
+  /** When betting closes, once somebody is ready */
+  closesAt: number | null; nextAt: number | null;
+  history: Side[]; youId: string; players: AndarPlayer[]; now: number;
+}
+export type AndarAction =
+  | { type: 'bet'; spot: Spot; amount: number }
+  | { type: 'clear' } | { type: 'repeat' } | { type: 'ready' } | { type: 'next' } | { type: 'rebuy' };
+
 export interface ServerToClient {
+  andar: (view: AndarView) => void;
   state: (p: { view: RoomView; events: GameEvent[] }) => void;
   chat: (m: ChatMessage) => void;
   chatHistory: (m: ChatMessage[]) => void;
@@ -190,10 +217,11 @@ export interface ServerToClient {
   bye: (r: { reason: 'kicked' | 'replaced' | 'closed' }) => void;
 }
 export interface ClientToServer {
-  create: (p: { name: string; avatar: number; rivals?: number }, ack: (r: Ack<Session>) => void) => void;
+  create: (p: { name: string; avatar: number; rivals?: number; game?: 'andar' }, ack: (r: Ack<Session>) => void) => void;
   join: (p: JoinRequest, ack: (r: Ack<Session>) => void) => void;
   leave: (ack: (r: Ack) => void) => void;
   action: (a: Action, ack: (r: Ack) => void) => void;
+  andarAct: (a: AndarAction, ack: (r: Ack) => void) => void;
   chat: (text: string) => void;
   react: (emoji: string) => void;
 }

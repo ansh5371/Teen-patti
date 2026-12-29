@@ -5,7 +5,7 @@ import { NO_CLOCK } from '../lib/mode';
 import { DEAL_GAP } from '../lib/sound';
 import { useStore } from '../lib/store';
 import { Count } from './Chips';
-import { Avatar } from './ornaments';
+import { Avatar } from './Faces';
 import { PlayingCard } from './PlayingCard';
 
 /** Avatar with the countdown running round its rim. */
@@ -56,7 +56,7 @@ export function Seat({ p, view, at, from, order, dealtCount, compact, chips, won
 }) {
   const live = useStore((s) => s.dealtHand === view.handNo);
   const reaction = useStore((s) => s.reactions.filter((r) => r.playerId === p.id).at(-1));
-  const size = compact ? 50 : 70;
+  const size = compact ? 56 : 78;
   const revealed = !!p.cards;
   // Cards sit on the table side of the player, so they never leave the screen.
   const side = Math.abs(at.x - centre) < 30 ? 1 : at.x < centre ? 1 : -1;
@@ -91,7 +91,7 @@ export function Seat({ p, view, at, from, order, dealtCount, compact, chips, won
                 transition={live && !revealed && view.turn?.turnId === 1 && view.phase === 'hand'
                   ? { delay: dealDelay(order, i, dealtCount), type: 'spring', stiffness: 190, damping: 23, opacity: { delay: dealDelay(order, i, dealtCount), duration: 0.05 } }
                   : { type: 'spring', stiffness: 240, damping: 24 }}>
-                <PlayingCard card={p.cards?.[i] ?? null} faceUp={revealed} width={`${cw}px`} small won={won} delay={i * 0.12} />
+                <PlayingCard card={p.cards?.[i] ?? null} faceUp={revealed} width={`${cw}px`} small won={won} delay={revealed ? i * 0.35 : 0} />
               </motion.div>
             ))}
           </AnimatePresence>
@@ -100,13 +100,13 @@ export function Seat({ p, view, at, from, order, dealtCount, compact, chips, won
 
       <div className="absolute flex -translate-x-1/2 flex-col items-center" style={{ top: size / 2 - 9, width: compact ? 92 : 132 }}>
         <StatusBadge p={p} />
-        <div className="mt-0.5 w-full rounded-lg bg-ink/85 px-1.5 py-0.5 text-center leading-tight ring-1 ring-gold/40">
+        <div className={`plate mt-0.5 w-full rounded-lg px-2 py-1 text-center leading-tight ${view.turn?.playerId === p.id ? 'plate-turn' : ''}`}>
           <div className={`truncate font-semibold ${compact ? 'text-sm' : 'text-base'}`}>{p.name}</div>
           <div className={`font-bold text-gilt ${compact ? 'text-sm' : 'text-base'}`}><Count value={chips} /></div>
         </div>
         <AnimatePresence mode="popLayout">
           {(revealed ? p.handName : p.lastAction) && p.status !== 'waiting' && (
-            <motion.div key={revealed ? 'hand' : p.lastAction} initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
+            <motion.div key={revealed ? 'hand' : p.lastAction} initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ delay: revealed ? 1.25 : 0 }}
               className={`mt-0.5 rounded-md px-1.5 text-center leading-tight whitespace-nowrap ${compact ? 'text-[13px]' : 'text-[15px]'} ${revealed ? 'bg-gilt font-bold text-[#35200a]' : 'text-ivory/90'}`}>
               {revealed ? p.handName : p.lastAction}
             </motion.div>

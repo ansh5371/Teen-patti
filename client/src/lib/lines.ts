@@ -37,12 +37,17 @@ export function winLines(view: RoomView): Line[] {
   const k = view.board.find((b) => b.id === w.id)?.streak ?? 0;
   const out = [r.winners.length > 1
     ? line('tie', seed, 'cheer', { n: r.winners.map((x) => x.name).join(' and ') })
-    : line(k >= 3 ? 'streak' : r.handName ? 'winShow' : 'winFold', seed, 'cheer', { n: w.name, a: fmt(w.amount), h: r.handName ?? '', k }, w.name)];
+    : line(r.handName?.startsWith('Trail') ? 'trail' : r.handName?.startsWith('Pure') ? 'pure' : k >= 3 ? 'streak' : r.handName ? 'winShow' : 'winFold', seed, 'cheer', { n: w.name, a: fmt(w.amount), h: r.handName ?? '', k }, w.name)];
   for (const p of view.players) {
     if (p.hasCards && p.chips < view.settings.boot) out.push(line('roast', seed + p.name, 'roast', { n: p.name }, p.name));
   }
   return out;
 }
+
+/** Andar Bahar has one player, so there's nobody to keep in step with: any line will do. */
+export const houseLine = (group: 'abOpen' | 'abClose' | 'abLong' | 'abWin' | 'abLose', fill: Record<string, string> = {}): Line =>
+  line(group, String(Math.random()), group === 'abWin' ? 'cheer' : group === 'abLose' ? 'roast' : 'loud', fill);
+export const houseRefill = (times: number, name: string): Line => line(times > 1 ? 'again' : 'refill', `${name}${times}${Math.random()}`, 'roast', { n: name || 'My friend', k: times }, name || undefined);
 
 export const refillLine = (name: string, times: number, view: RoomView): Line =>
   line(times > 1 ? 'again' : 'refill', `${view.handNo}${name}${times}`, 'roast', { n: name, k: times }, name);

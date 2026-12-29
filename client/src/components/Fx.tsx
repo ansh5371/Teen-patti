@@ -58,9 +58,9 @@ export function ChipFlights({ where, pot, award, size }: {
   );
 }
 
-const PAPER = ['#f6de9c', '#dba63f', '#fff6d8', '#a81c3c', '#fbf4e2', '#e08a2e'];
+const PETAL = ['#f0a53a', '#f7c948', '#c62a4b', '#e08a2e'];
 
-/** Marigold-and-gold confetti on a canvas, bursting from the winner. */
+/** Gold coins and flower petals on a canvas, bursting from the winner. */
 export function Confetti({ at }: { at: Pt | null }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -70,13 +70,13 @@ export function Confetti({ at }: { at: Pt | null }) {
     const w = (cv.width = cv.clientWidth * dpr);
     const h = (cv.height = cv.clientHeight * dpr);
     const g = cv.getContext('2d')!;
-    const bits = Array.from({ length: 170 }, (_, i) => {
+    const bits = Array.from({ length: 150 }, (_, i) => {
       const a = Math.random() * Math.PI * 2;
       const v = (3 + Math.random() * 11) * dpr;
       return {
         x: at.x * dpr, y: at.y * dpr, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 5 * dpr,
-        r: (3 + Math.random() * 4.5) * dpr, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.3,
-        c: PAPER[i % PAPER.length], round: i % 3 === 0, tilt: Math.random() * 6,
+        r: (i % 5 < 2 ? 6 + Math.random() * 4 : 3.5 + Math.random() * 4) * dpr, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.3,
+        c: PETAL[i % PETAL.length], coin: i % 5 < 2, tilt: Math.random() * 6,
       };
     });
     const t0 = performance.now();
@@ -101,10 +101,17 @@ export function Confetti({ at }: { at: Pt | null }) {
         b.vx *= 0.975 ** dt; b.vy = b.vy * 0.975 ** dt + 0.17 * dpr * dt;
         b.x += b.vx * dt; b.y += b.vy * dt; b.rot += b.vr * dt; b.tilt += 0.12 * dt;
         g.save();
-        g.translate(b.x, b.y); g.rotate(b.rot); g.scale(1, Math.cos(b.tilt));
-        g.fillStyle = b.c;
-        if (b.round) { g.beginPath(); g.arc(0, 0, b.r * 0.8, 0, 7); g.fill(); }
-        else g.fillRect(-b.r, -b.r / 2, b.r * 2, b.r);
+        g.translate(b.x, b.y); g.rotate(b.rot);
+        const turn = Math.cos(b.tilt);
+        if (b.coin) {
+          // A rim behind the face gives the coin its thickness as it spins.
+          g.fillStyle = '#8f5d18'; g.beginPath(); g.ellipse(0, b.r * 0.16, b.r, Math.max(0.5, b.r * Math.abs(turn)), 0, 0, 7); g.fill();
+          g.fillStyle = turn > 0 ? '#f7d57c' : '#dba63f'; g.beginPath(); g.ellipse(0, 0, b.r, Math.max(0.5, b.r * Math.abs(turn)), 0, 0, 7); g.fill();
+          g.strokeStyle = '#a8741f'; g.lineWidth = b.r * 0.12; g.beginPath(); g.ellipse(0, 0, b.r * 0.68, Math.max(0.3, b.r * 0.68 * Math.abs(turn)), 0, 0, 7); g.stroke();
+        } else {
+          g.scale(1, turn); g.fillStyle = b.c;
+          g.beginPath(); g.moveTo(-b.r, 0); g.quadraticCurveTo(0, -b.r * 1.1, b.r, 0); g.quadraticCurveTo(0, b.r * 0.8, -b.r, 0); g.fill();
+        }
         g.restore();
       }
       g.globalAlpha = 1;

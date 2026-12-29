@@ -2,12 +2,15 @@ import { motion } from 'framer-motion';
 import { useEffect, useState } from 'react';
 import type { Card } from '../../../server/src/protocol';
 import { ONLINE_URL, PAGE } from '../lib/mode';
-import { createRoom, joinRoom, rejoin, savedSession } from '../lib/net';
+import { createRoom, joinRoom, openAndar, rejoin, savedSession } from '../lib/net';
 import { disk, saveProfile, toast, useStore } from '../lib/store';
-import { Avatar, Divider } from './ornaments';
+import { Arch, GoldDust } from './Ambience';
+import { Avatar, COURT } from './Faces';
+import { Divider, Mandala } from './ornaments';
 import { PlayingCard } from './PlayingCard';
 import { Icon, IconButton, Sheet } from './ui';
 
+const PAIR: Card[] = [{ rank: 13, suit: 'S' }, { rank: 12, suit: 'H' }, { rank: 13, suit: 'D' }];
 const TRAIL: Card[] = [{ rank: 14, suit: 'H' }, { rank: 14, suit: 'S' }, { rank: 14, suit: 'D' }];
 
 export function Home() {
@@ -19,6 +22,9 @@ export function Home() {
   // Invite links end in #ABC123 on the one-page build and /r/ABC123 on the server build.
   const invited = ONLINE_URL ? '' : (PAGE ? location.hash : location.pathname).match(/^(?:#|\/r\/)([A-Za-z0-9]{6})\/?$/)?.[1]?.toUpperCase() ?? '';
   const [code, setCode] = useState(invited);
+  const game = useStore((s) => s.game);
+  const andar = invited ? location.search.includes('g=andar') : game === 'andar';
+  const title = andar ? 'Andar Bahar' : 'Teen Patti';
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(() => (PAGE ? null : savedSession()));
   const [passOpen, setPassOpen] = useState(false);
@@ -46,12 +52,15 @@ export function Home() {
   const reachable = connected && (!PAGE || online === 'ready');
 
   return (
-    <main className="room scroll-thin flex h-full flex-col items-center overflow-y-auto px-5 py-6 lg:flex-row lg:justify-center lg:gap-24"
+    <main className="room scroll-thin flex h-full flex-col items-center overflow-x-hidden overflow-y-auto px-5 py-6 lg:flex-row lg:justify-center lg:gap-20"
       style={{ paddingTop: 'calc(24px + var(--safe-t))', paddingBottom: 'calc(24px + var(--safe-b))' }}>
-      <div className="mt-auto flex flex-col items-center lg:mb-auto">
+      <div className="pointer-events-none fixed inset-0"><GoldDust n={24} /></div>
+      <div className="relative isolate mt-auto flex flex-col items-center lg:mb-auto lg:w-[520px] lg:pt-16">
+        <Arch className="absolute -top-14 left-1/2 -z-20 w-[min(118vw,520px)] -translate-x-1/2 lg:-top-6 lg:w-[620px]" />
+        <motion.svg viewBox="-100 -100 200 200" className="absolute top-[-6vh] left-1/2 -z-10 w-[min(92vw,400px)] opacity-30 lg:top-4 lg:w-[460px]" style={{ x: '-50%' }} animate={{ rotate: 360 }} transition={{ duration: 140, repeat: Infinity, ease: 'linear' }} fill="none" stroke="#f0cd7d" strokeWidth=".8" aria-hidden><Mandala /></motion.svg>
         <div className="relative mb-7 flex justify-center lg:mb-10" style={{ height: 'clamp(140px, 24vh, 270px)' }}>
-          {TRAIL.map((c, i) => (
-            <motion.div key={i} className="mx-[-14px]" style={{ zIndex: i === 1 ? 2 : 1 }}
+          {(andar ? PAIR : TRAIL).map((c, i) => (
+            <motion.div key={`${title}${i}`} className="mx-[-14px]" style={{ zIndex: i === 1 ? 2 : 1 }}
               initial={{ y: -60, opacity: 0, rotate: 0 }}
               animate={{ y: i === 1 ? -4 : 12, opacity: 1, rotate: (i - 1) * 13 }}
               transition={{ delay: i * 0.12, type: 'spring', stiffness: 140, damping: 15 }}>
@@ -59,16 +68,21 @@ export function Home() {
             </motion.div>
           ))}
         </div>
-        <h1 className="font-display text-center text-[clamp(52px,9vw,104px)] leading-[0.95] text-gilt"
-          style={{ textShadow: '0 2px 0 #8f5d18, 0 12px 34px rgb(0 0 0 / .6)' }}>
-          Teen Patti
-        </h1>
+        <h1 className="font-display foil pb-1 text-center text-[clamp(54px,8.4vw,108px)] leading-[0.98] whitespace-nowrap">{title}</h1>
         <Divider className="mt-4 w-60" />
-        <p className="mt-2 text-center text-lg text-mist">{PAGE ? 'Play your friends online, or practise against the computer.' : 'Play your friends online, or practise against the computer.'}</p>
+        <p className="mt-2 text-center text-lg text-mist">{andar ? 'One joker, two sides. Call where its twin will land.' : 'Play your friends online, or practise against the computer.'}</p>
       </div>
 
-      <form className="panel mt-7 mb-auto w-full max-w-sm rounded-3xl p-5 lg:mt-auto"
-        onSubmit={(e) => { e.preventDefault(); void (joining ? join() : !ONLINE_URL && reachable && run(() => createRoom())); }}>
+      <form className="panel relative mt-7 mb-auto w-full max-w-sm rounded-3xl p-5 lg:mt-auto"
+        onSubmit={(e) => { e.preventDefault(); void (joining ? join() : andar ? run(openAndar) : !ONLINE_URL && reachable && run(() => createRoom())); }}>
+        {!invited && (
+          <div className="mb-5 grid grid-cols-2 gap-1 rounded-2xl bg-black/35 p-1 ring-1 ring-gold/30" role="tablist" aria-label="Choose a game">
+            {([['teen', 'Teen Patti'], ['andar', 'Andar Bahar']] as const).map(([id, name]) => (
+              <button key={id} type="button" role="tab" aria-selected={game === id} onClick={() => { useStore.setState({ game: id }); disk.set('game', id); }}
+                className={`btn font-display px-1 text-lg font-normal ${game === id ? 'btn-gold' : 'text-gilt'}`}>{name}</button>
+            ))}
+          </div>
+        )}
         {saved && (
           <button type="button" className="btn btn-onyx mb-5 w-full" disabled={busy || !connected}
             onClick={async () => {
@@ -88,16 +102,23 @@ export function Home() {
           <input id="name" className="field" maxLength={14} autoComplete="nickname" placeholder="What friends call you"
             value={profile.name} onChange={(e) => saveProfile({ name: e.target.value })} />
         </div>
-        <div className="mt-3 grid grid-cols-8 gap-1" role="radiogroup" aria-label="Avatar colour">
-          {Array.from({ length: 8 }, (_, i) => (
-            <button key={i} type="button" role="radio" aria-checked={profile.avatar === i} aria-label={`Colour ${i + 1}`}
-              onClick={() => saveProfile({ avatar: i })}
-              className={`grid h-12 cursor-pointer place-items-center rounded-xl ${profile.avatar === i ? 'bg-gilt/15 ring-2 ring-gold' : ''}`}>
-              <Avatar name={profile.name || '?'} avatar={i} size="min(34px, 90%)" />
+        <div className="mt-4 grid grid-cols-4 gap-x-1 gap-y-2" role="radiogroup" aria-label="Who you are at the table">
+          {COURT.map((who, i) => (
+            <button key={who} type="button" role="radio" aria-checked={profile.avatar === i} onClick={() => saveProfile({ avatar: i })}
+              className="flex cursor-pointer flex-col items-center gap-0.5">
+              <span className={`rounded-full transition-all duration-300 ${profile.avatar === i ? 'scale-105 shadow-[0_0_0_2px_#f6de9c,0_0_20px_5px_rgb(246_205_110/.5)]' : 'opacity-75 hover:opacity-100'}`}><Avatar avatar={i} size={58} /></span>
+              <span className={`text-sm leading-tight ${profile.avatar === i ? 'font-semibold text-gilt' : 'text-mist'}`}>{who}</span>
             </button>
           ))}
         </div>
 
+        {andar ? (
+          <>
+            <button type="button" className={`btn mt-5 min-h-14 w-full text-lg ${joining ? 'btn-quiet' : 'btn-gold'}`} disabled={busy || !connected} onClick={() => run(openAndar)}>{joining ? 'Open my own table' : 'Sit at the table'}</button>
+            <p className="mt-2 text-sm leading-snug text-mist">{PAGE ? 'Here you play Munim ji by yourself.' : 'Start by yourself. Friends can join at any time with your invite link.'}</p>
+            {PAGE && ONLINE_URL && <a className="btn btn-onyx mt-3 w-full" href={ONLINE_URL} target="_blank" rel="noopener">Play online with friends</a>}
+          </>
+        ) : <>
         {ONLINE_URL ? (
           <>
             <a className="btn btn-gold mt-5 min-h-14 w-full text-lg" href={ONLINE_URL} target="_blank" rel="noopener">Play online with friends</a>
@@ -117,9 +138,10 @@ export function Home() {
         )}
           </>
         )}
-        {PAGE && <button type="button" className={`btn mt-3 w-full text-lg ${!ONLINE_URL && online === 'off' && !joining ? 'btn-gold' : 'btn-onyx'}`} onClick={() => setPassOpen(true)}>Play together on one phone</button>}
+        </>}
+        {!andar && PAGE && <button type="button" className={`btn mt-3 w-full text-lg ${!ONLINE_URL && online === 'off' && !joining ? 'btn-gold' : 'btn-onyx'}`} onClick={() => setPassOpen(true)}>Play together on one phone</button>}
         {!ONLINE_URL && <>
-        {tables.length > 0 && (
+        {!andar && tables.length > 0 && (
           <div className="mt-5">
             <h2 className="mb-1 text-mist">Open tables</h2>
             {tables.map((t) => (
@@ -138,7 +160,7 @@ export function Home() {
           <button type="button" onClick={join} className={`btn ${joining ? 'btn-gold' : 'btn-onyx'}`} disabled={busy || !reachable}>Join</button>
         </div>
         </>}
-          <fieldset className="mt-6 border-t border-gold/30 pt-4">
+          {!andar && <fieldset className="mt-6 border-t border-gold/30 pt-4">
             <legend className="sr-only">Play the computer</legend>
             <div className="mb-1 text-mist">Or play with the computer. How many players?</div>
             <div className="flex gap-2">
@@ -148,7 +170,7 @@ export function Home() {
               ))}
               <button type="button" className="btn btn-onyx" disabled={busy || !connected} onClick={() => run(() => createRoom(true))}>Play</button>
             </div>
-          </fieldset>
+          </fieldset>}
         {!connected && <p className="mt-3 text-center text-mist" role="status">Connecting to the server…</p>}
         <p className="mt-4 text-center text-sm text-mist">Virtual chips only, for fun.</p>
       </form>

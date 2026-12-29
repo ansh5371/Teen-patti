@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { takePhone } from '../lib/bots';
 import { useStore } from '../lib/store';
-import { Avatar } from './ornaments';
+import { Avatar } from './Faces';
 
 /** One-phone play: hides everything until the next person says they're holding it. */
 export function Handover() {

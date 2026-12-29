@@ -5,10 +5,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { Server } from 'socket.io';
+import { AndarTable } from './andar.js';
 import { RuleError } from './game/hand.js';
 import type { Ack, ClientToServer, ErrorCode, ServerToClient, Session } from './protocol.js';
 import { Room, type Connection } from './room.js';
-import { actionSchema, chatSchema, createSchema, joinSchema, limiter } from './validate.js';
+import { actionSchema, andarSchema, chatSchema, createSchema, joinSchema, limiter } from './validate.js';
 
 // No I, L, O, 0 or 1, so codes survive being read out over a phone call.
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -21,6 +22,7 @@ export interface AppOptions {
 
 export function createApp({ clientOrigin, maxRooms = 500 }: AppOptions = {}) {
   const rooms = new Map<string, Room>();
+  const tables = new Map<string, AndarTable>();
   const app = express();
   app.disable('x-powered-by');
   app.use((_req, res, next) => {
@@ -35,7 +37,7 @@ export function createApp({ clientOrigin, maxRooms = 500 }: AppOptions = {}) {
   });
   app.get('/healthz', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ ok: true, rooms: rooms.size });
+    res.json({ ok: true, rooms: rooms.size + tables.size });
   });
 
   // In production this one process also serves the built client.
@@ -57,10 +59,14 @@ export function createApp({ clientOrigin, maxRooms = 500 }: AppOptions = {}) {
     pingTimeout: 8_000, // notice a dropped phone within about 18 seconds
   });
 
-  function newRoom(): Room {
+  function newCode(): string {
     let code: string;
     do code = Array.from({ length: 6 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
-    while (rooms.has(code));
+    while (rooms.has(code) || tables.has(code));
+    return code;
+  }
+  function newRoom(): Room {
+    const code = newCode();
     const room = new Room(code);
     rooms.set(code, room);
     return room;
@@ -68,6 +74,7 @@ export function createApp({ clientOrigin, maxRooms = 500 }: AppOptions = {}) {
 
   io.on('connection', (socket) => {
     let room: Room | null = null;
+    let table: AndarTable | null = null; // at most one of the two
     let me = '';
     const allowAction = limiter(15, 8);
     const allowJoin = limiter(8, 0.5); // makes guessing room codes hopeless
@@ -79,6 +86,7 @@ export function createApp({ clientOrigin, maxRooms = 500 }: AppOptions = {}) {
         socket.emit(event, ...(args as never));
         if (event === 'bye') {
           room = null;
+          table = null;
           me = '';
         }
       },
@@ -97,9 +105,10 @@ export function createApp({ clientOrigin, maxRooms = 500 }: AppOptions = {}) {
       }
     }
     function leaveCurrent(): void {
-      const r = room;
+      const at = room ?? table;
       room = null;
-      if (r && me) r.leave(me);
+      table = null;
+      if (at && me) at.leave(me);
       me = '';
     }
 
@@ -107,8 +116,15 @@ export function createApp({ clientOrigin, maxRooms = 500 }: AppOptions = {}) {
       const p = createSchema.safeParse(raw);
       if (!p.success) return fail('BAD_REQUEST', 'Enter a name first');
       if (!allowJoin()) return fail('BUSY', 'Slow down a little');
-      if (rooms.size >= maxRooms) return fail('BUSY', 'The house is full. Try again soon.');
+      if (rooms.size + tables.size >= maxRooms) return fail('BUSY', 'The house is full. Try again soon.');
       leaveCurrent();
+      if (p.data.game === 'andar') {
+        table = new AndarTable(newCode());
+        tables.set(table.code, table);
+        const m = table.join(p.data, conn);
+        me = m.id;
+        return { ok: true, code: table.code, token: m.token, playerId: m.id };
+      }
       room = newRoom();
       const m = room.join(p.data, conn);
       me = m.id;
@@ -120,6 +136,17 @@ export function createApp({ clientOrigin, maxRooms = 500 }: AppOptions = {}) {
       const p = joinSchema.safeParse(raw);
       if (!p.success) return fail('BAD_REQUEST', 'Check your name and the 6-character code');
       if (!allowJoin()) return fail('BUSY', 'Slow down a little');
+      const other = tables.get(p.data.code);
+      if (other) {
+        const back = p.data.token ? other.rejoin(p.data.token, conn) : null;
+        if (p.data.token && !back) return fail('SESSION_EXPIRED', 'Your old seat is gone. Join again.');
+        if (!back) leaveCurrent();
+        const m = back ?? other.join(p.data, conn);
+        room = null;
+        table = other;
+        me = m.id;
+        return { ok: true, code: other.code, token: m.token, playerId: m.id };
+      }
       const target = rooms.get(p.data.code);
       if (!target) return fail('NO_ROOM', `No table with code ${p.data.code}`);
       if (p.data.token) {
@@ -145,6 +172,15 @@ export function createApp({ clientOrigin, maxRooms = 500 }: AppOptions = {}) {
       return { ok: true };
     }));
 
+    socket.on('andarAct', (raw, ack) => reply<object>(ack, () => {
+      if (!table) return fail('SESSION_EXPIRED', 'You are not at a table');
+      if (!allowAction()) return fail('BUSY', 'Slow down a little');
+      const a = andarSchema.safeParse(raw);
+      if (!a.success) return fail('BAD_REQUEST', 'That move was not understood');
+      table.act(me, a.data);
+      return { ok: true };
+    }));
+
     socket.on('leave', (ack) => reply<object>(ack, () => {
       leaveCurrent();
       return { ok: true };
@@ -157,7 +193,7 @@ export function createApp({ clientOrigin, maxRooms = 500 }: AppOptions = {}) {
     socket.on('react', (raw) => {
       if (room && typeof raw === 'string' && allowReact()) room.react(me, raw);
     });
-    socket.on('disconnect', () => room?.disconnect(me, conn));
+    socket.on('disconnect', () => (room ?? table)?.disconnect(me, conn));
   });
 
   // One log line whenever the number of tables or people changes, so it's easy to
@@ -165,14 +201,22 @@ export function createApp({ clientOrigin, maxRooms = 500 }: AppOptions = {}) {
   let lastCount = '';
   const sweeper = setInterval(() => {
     const now = Date.now();
-    const people = [...rooms.values()].reduce((n, r) => n + [...r.members.values()].filter((m) => m.conn && !m.bot).length, 0);
-    const count = `Open tables: ${rooms.size}, people connected: ${people}`;
+    const people = [...rooms.values()].reduce((n, r) => n + [...r.members.values()].filter((m) => m.conn && !m.bot).length, 0)
+      + [...tables.values()].reduce((n, t) => n + t.online, 0);
+    const count = `Open tables: ${rooms.size + tables.size}, people connected: ${people}`;
     if (count !== lastCount) console.log((lastCount = count));
     for (const [code, r] of rooms) {
       r.tick(now);
       if (now - r.emptySince > EMPTY_ROOM_MS || !r.hasPeople) {
         r.close();
         rooms.delete(code);
+      }
+    }
+    for (const [code, t] of tables) {
+      t.tick(now);
+      if (now - t.emptySince > EMPTY_ROOM_MS || !t.hasPeople) {
+        t.close();
+        tables.delete(code);
       }
     }
   }, 5000);
@@ -182,7 +226,7 @@ export function createApp({ clientOrigin, maxRooms = 500 }: AppOptions = {}) {
     rooms,
     async close() {
       clearInterval(sweeper);
-      for (const r of rooms.values()) r.close();
+      for (const r of [...rooms.values(), ...tables.values()]) r.close();
       await io.close();
     },
   };

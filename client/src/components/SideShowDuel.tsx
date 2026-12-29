@@ -4,7 +4,7 @@ import type { RoomView } from '../../../server/src/protocol';
 import type { TableLayout } from '../lib/layout';
 import { onGameEvents } from '../lib/net';
 import { useStore } from '../lib/store';
-import { Avatar } from './ornaments';
+import { Avatar } from './Faces';
 import { CardBack } from './PlayingCard';
 
 // ───────────────────────── the side show ─────────────────────────

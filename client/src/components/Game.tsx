@@ -20,6 +20,7 @@ import { PlayingCard } from './PlayingCard';
 import { Seat } from './Seat';
 import { MenuSheet, RulesSheet, SoundSheet } from './Sheets';
 import { Icon, IconButton, ICONS } from './ui';
+import { Doors, GoldDust, Rays } from './Ambience';
 
 const REASON = { 'last-standing': 'Everyone else packed', show: '', 'pot-limit': 'Pot limit reached', 'all-in': 'All in' };
 
@@ -97,9 +98,16 @@ export function Game({ view }: { view: RoomView }) {
   const d = inHand.findIndex((p) => p.id === view.dealerId);
   const orderOf = (id: string) => (inHand.findIndex((p) => p.id === id) - d - 1 + inHand.length) % (inHand.length || 1);
 
+  // One pool of lamplight, gliding to whoever everyone is watching.
+  const lit = settled ? over!.winners[0].id : over ? null : view.turn?.playerId ?? null;
+  const lamp = lit ? where(lit) : null;
+  const lampR = lay.compact ? 150 : 250;
+
   return (
     <div className="room flex h-full overflow-hidden" style={{ paddingTop: 'var(--safe-t)' }}>
-      <main className="flex min-w-0 flex-1 flex-col">
+      <GoldDust />
+      <Doors />
+      <main className="relative flex min-w-0 flex-1 flex-col">
         <header className="z-30 flex h-13 flex-none items-center gap-1 pr-1 pl-2 sm:h-14 sm:px-4">
           {solo ? <span className="font-display pl-1 text-2xl text-gilt">Teen Patti</span> : <button type="button" className="btn btn-quiet gap-1.5 px-3 text-base tracking-wider" onClick={() => invite(view.code)} aria-label={`Invite friends to table ${view.code}`}>
             {view.code}<Icon d={ICONS.share} size={17} />
@@ -125,6 +133,8 @@ export function Game({ view }: { view: RoomView }) {
               <div className="absolute" style={{ left: lay.table.x, top: lay.table.y }}>
                 <TableFelt w={Math.round(lay.table.w)} h={Math.round(lay.table.h)} compact={lay.compact} />
               </div>
+              <motion.div className="pointer-events-none absolute rounded-full" style={{ left: -lampR, top: -lampR, width: lampR * 2, height: lampR * 2, background: 'radial-gradient(closest-side, rgb(255 214 130 / .34), rgb(255 190 90 / .12) 45%, transparent)' }} aria-hidden
+                initial={false} animate={{ x: lamp?.x ?? lay.pot.x, y: lamp?.y ?? lay.pot.y, opacity: lamp ? (settled ? 1 : 0.75) : 0.35 }} transition={{ type: 'spring', stiffness: 60, damping: 17 }} />
 
               <div className={`absolute ${settled ? 'z-[13]' : ''}`} style={{ left: lay.pot.x, top: lay.pot.y }}>
                 <div className="absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center">
@@ -133,7 +143,7 @@ export function Game({ view }: { view: RoomView }) {
                       <motion.div key="pot" className="flex flex-col items-center" exit={{ opacity: 0, scale: 0.7 }}>
                         <ChipStacks amount={view.pot} scale={lay.compact ? 0.72 : 1.05} />
                         <motion.div key={view.pot} initial={{ scale: 1.16, boxShadow: '0 0 34px 10px rgb(246 205 110 / .7)' }} animate={{ scale: 1, boxShadow: '0 0 0 0 rgb(246 205 110 / 0)' }} transition={{ duration: 0.55 }}
-                          className="mt-1 rounded-full bg-ink/80 px-4 text-center leading-tight ring-1 ring-gold/60">
+                          className="plate mt-1 rounded-full px-5 py-0.5 text-center leading-tight">
                           <span className={`font-display text-gilt ${lay.compact ? 'text-2xl' : 'text-4xl'}`} aria-label={`Pot ${view.pot}`}><Count value={view.pot} /></span>
                         </motion.div>
                         <div className={`mt-0.5 whitespace-nowrap text-ivory/85 ${lay.compact ? 'text-[13px]' : 'text-base'}`}>Stake {fmt(view.stake)}</div>
@@ -156,6 +166,7 @@ export function Game({ view }: { view: RoomView }) {
               <Dealer lay={lay} />
               <SideShowDuel view={view} lay={lay} where={where} />
               <SideShowReveal />
+              <AnimatePresence>{settled && <RoyalHand key={view.handNo} name={over!.handName ?? ''} />}</AnimatePresence>
 
               {!desktop && (
                 <button type="button" aria-label={`Chat${unread ? `, ${unread} new` : ''}`} onClick={() => useStore.setState({ chatOpen: true, unread: 0 })}
@@ -181,6 +192,26 @@ export function Game({ view }: { view: RoomView }) {
   );
 }
 
+/** The two hands people talk about for weeks get the whole table to themselves for a moment. */
+function RoyalHand({ name }: { name: string }) {
+  const title = name.startsWith('Trail') ? 'Trail' : name.startsWith('Pure') ? 'Pure sequence' : '';
+  const [show, setShow] = useState(!!title);
+  useEffect(() => { const t = setTimeout(() => setShow(false), 2300); return () => clearTimeout(t); }, []);
+  return (
+    <AnimatePresence>
+      {show && (
+        <motion.div className="pointer-events-none absolute inset-0 z-[38] grid place-items-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} style={{ background: 'radial-gradient(closest-side, rgb(12 8 10 / .96), rgb(12 8 10 / .4))' }}>
+          <div className="relative isolate px-4 text-center">
+            <Rays size={560} />
+            <motion.div className="font-display foil text-[clamp(58px,13vw,150px)] leading-none" initial={{ scale: 2.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 190, damping: 15 }}>{title}</motion.div>
+            <motion.div className="mt-2 text-xl font-semibold text-gilt" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.4 }}>{name.replace(/^Trail of |^Pure Sequence /, title === 'Trail' ? 'Three ' : '')}</motion.div>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
 function ResultPlate({ view, compact }: { view: RoomView; compact: boolean }) {
   const r = view.result!;
   const n = useCountdown(r.nextHandAt);
@@ -188,11 +219,14 @@ function ResultPlate({ view, compact }: { view: RoomView; compact: boolean }) {
   const who = r.winners.length > 1 ? `${r.winners.map((x) => x.name).join(' and ')} split` : mine ? 'You win' : `${r.winners[0].name} wins`;
   return (
     <motion.div role="status" initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 18 }}
-      className={`rounded-2xl bg-ink/90 text-center ring-1 ring-gold ${compact ? 'w-max max-w-44 px-4 py-1.5' : 'w-max max-w-96 px-8 py-3'}`} style={{ boxShadow: '0 0 44px 6px rgb(246 205 110 / .38)' }}>
+      className="relative isolate">
+      <Rays size={compact ? 320 : 540} />
+      <div className={`plate rounded-2xl text-center ${compact ? 'w-max max-w-44 px-4 py-2' : 'w-max max-w-96 px-8 py-3'}`}>
       <div className={`leading-tight font-semibold ${compact ? 'text-base' : 'text-xl'}`}>{who}</div>
-      <div className={`font-display leading-none text-gilt ${compact ? 'text-3xl' : 'text-5xl'}`}>{fmt(r.pot)}</div>
+      <div className={`font-display foil leading-none ${compact ? 'text-4xl' : 'text-6xl'}`}>{fmt(r.pot)}</div>
       {(r.handName || REASON[r.reason]) && <div className={`mt-0.5 leading-tight text-ivory/90 ${compact ? 'text-[13px]' : ''}`}>{r.handName ?? REASON[r.reason]}</div>}
       {r.nextHandAt && !compact && <div className="text-sm text-mist">Next hand in {n}</div>}
+      </div>
     </motion.div>
   );
 }
