@@ -76,7 +76,6 @@ export function Game({ view }: { view: RoomView }) {
     const t = setTimeout(() => {
       setAwarded(view.handNo);
       sound.win(over.winners.some((x) => x.id === view.youId));
-      sound.chips(8);
     }, wasShown ? 1700 : 650);
     return () => clearTimeout(t);
   }, [!!over, view.handNo]);

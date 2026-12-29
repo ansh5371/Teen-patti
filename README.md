@@ -109,3 +109,7 @@ client/src/
   lib/               socket, store, sound, table geometry
   components/        Home, Lobby, Game, Leaderboard, Seat, Dock (your hand + actions), Fx, Chat
 ```
+
+## Credits
+
+Chip and card recordings: Casino Audio by [Kenney](https://www.kenney.nl), CC0.

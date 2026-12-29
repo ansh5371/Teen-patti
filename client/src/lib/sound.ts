@@ -2,14 +2,30 @@ import type { GameEvent, RoomView } from '../../../server/src/protocol';
 import { disk, useStore, type SoundStyle } from './store';
 
 /**
- * All sound is built in the browser, with no files to load. Nothing here is a
- * bare beep: cards and chips are shaped noise plus the short, uneven ringing of
- * real clay and wood, strings are a plucked-string model, and everything shares
- * a small room echo. Browsers keep audio locked until the first tap.
+ * Chips and cards are real recordings (Kenney's Casino Audio, CC0). The turn
+ * signal, strings and drums are made in the browser: struck wood, a plucked-string
+ * model and tabla, sharing a small room echo. Browsers keep audio locked until
+ * the first tap.
  */
+const files = import.meta.glob<string>('../assets/sfx/*.mp3', { eager: true, query: '?url', import: 'default' });
+const takes = new Map<string, AudioBuffer>();
+async function load(c: BaseAudioContext): Promise<void> {
+  await Promise.all(Object.entries(files).map(async ([path, url]) => {
+    try {
+      // Small files are inlined as data: URLs, which a strict page may not fetch().
+      const bytes = url.startsWith('data:')
+        ? Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (x) => x.charCodeAt(0)).buffer
+        : await (await fetch(url)).arrayBuffer();
+      takes.set(path.split('/').pop()!.replace('.mp3', ''), await c.decodeAudioData(bytes));
+    } catch (e) {
+      console.warn('Sound not loaded', path, e);
+    }
+  }));
+}
 let ctx: AudioContext | null = null;
 let master: GainNode;
 let dry: AudioNode;
+let table: AudioNode; // where the recordings go in
 let echo: GainNode;
 let hiss: AudioBuffer;
 const strings = new Map<number, AudioBuffer>();
@@ -35,6 +51,14 @@ function build(c: BaseAudioContext): void {
   glue.threshold.value = -14;
   soft.connect(glue).connect(master).connect(c.destination);
   dry = soft;
+  // Recorded close to the mic, so take some glare off the very top.
+  const shelf = c.createBiquadFilter();
+  shelf.type = 'highshelf';
+  shelf.frequency.value = 5000;
+  shelf.gain.value = -6;
+  shelf.connect(glue);
+  table = shelf;
+  void load(c);
 
   // A small, dark room: half a second of fading noise.
   const ir = c.createBuffer(2, rate * 0.6, rate);
@@ -107,10 +131,31 @@ function strike(at: number, base: number, partials: [ratio: number, vol: number,
   }
 }
 
-const chip = (at: number, vol = 0.09) => {
-  strike(at, vary(1750, 0.12), [[1, 1, 0.028], [1.58, 0.7, 0.02], [2.24, 0.4, 0.014], [0.31, 0.6, 0.03]], vol);
-  brush(at, 4200, 2600, 0.001, 0.014, vol * 1.6);
+/** Different takes of the same action, so no two bets sound identical. */
+const SETS = {
+  lay: ['chip-lay-1', 'chip-lay-2', 'chip-lay-3'],
+  bet: ['chips-stack-1', 'chips-stack-2', 'chips-stack-3', 'chips-stack-4', 'chips-stack-5', 'chips-stack-6', 'chips-collide-1', 'chips-collide-2', 'chips-collide-4'],
+  raise: ['chips-handle-3', 'chips-handle-4', 'chips-handle-6'],
+  rake: ['chips-handle-5'],
+  deal: ['card-slide-1', 'card-slide-3', 'card-slide-4', 'card-slide-5', 'card-slide-6', 'card-slide-7'],
+  flip: ['card-place-1', 'card-place-2', 'card-place-3'],
+  pack: ['card-shove-2', 'card-shove-4'],
 };
+const lastTake: Record<string, string> = {};
+function play(set: keyof typeof SETS, vol: number, at = 0): void {
+  const c = ready();
+  if (!c) return;
+  const list = SETS[set].filter((x) => takes.has(x) && (SETS[set].length === 1 || x !== lastTake[set]));
+  if (!list.length) return;
+  const name = (lastTake[set] = list[Math.floor(Math.random() * list.length)]);
+  const s = c.createBufferSource();
+  s.buffer = takes.get(name)!;
+  s.playbackRate.value = vary(0.96, 0.05);
+  const g = c.createGain();
+  g.gain.value = vary(vol, 0.12);
+  s.connect(g).connect(table);
+  s.start(c.currentTime + at);
+}
 const wood = (at: number, base: number, vol = 0.22) => {
   strike(at, base, [[1, 1, 0.09], [2.42, 0.35, 0.04], [4.1, 0.12, 0.02]], vol, 0.6);
   brush(at, 1400, 700, 0.001, 0.012, vol * 0.8);
@@ -162,21 +207,11 @@ const royal = () => useStore.getState().soundStyle === 'royal';
 const [D, FS, A, B, D2] = [146.83, 185, 220, 246.94, 293.66];
 
 export const sound = {
-  card: (at = 0) => {
-    brush(at, 2300, 1100, 0.018, 0.075, 0.2);
-    brush(at + 0.07, 900, 420, 0.002, 0.03, 0.16);
-  },
-  flip: () => {
-    brush(0, 1300, 2600, 0.05, 0.08, 0.17);
-    brush(0.2, 1100, 480, 0.002, 0.045, 0.3);
-  },
-  pack: () => {
-    brush(0, 1500, 480, 0.05, 0.22, 0.2);
-    brush(0.2, 520, 260, 0.004, 0.06, 0.22);
-  },
-  chips: (n = 3, at = 0) => {
-    for (let i = 0; i < n; i++) chip(at + i * 0.062 + Math.random() * 0.03, vary(0.09, 0.3));
-  },
+  card: (at = 0) => play('deal', 0.16, at),
+  flip: () => play('flip', 0.3, 0.18),
+  pack: () => play('pack', 0.26),
+  /** Timed to the moment the thrown chips land. */
+  chips: (kind: 'lay' | 'bet' | 'raise', at = 0) => play(kind, kind === 'lay' ? 0.18 : 0.3, at),
   turn: () => {
     if (royal()) { pluck(0, A, 0.3); pluck(0.16, D2, 0.34); } else { wood(0, 430); wood(0.14, 560); }
   },
@@ -184,20 +219,17 @@ export const sound = {
     if (royal()) { tabla(0, 'na'); tabla(0.16, 'na'); tabla(0.32, 'ge'); } else { wood(0, 560, 0.18); wood(0.11, 560, 0.18); wood(0.22, 430, 0.22); }
   },
   win: (mine: boolean) => {
+    // The pot being raked in, then set down in front of the winner.
+    play('rake', mine ? 0.34 : 0.2);
+    play('bet', mine ? 0.3 : 0.16, 0.72);
+    if (!mine) return;
     if (royal()) {
-      const v = mine ? 0.34 : 0.16;
-      [D, FS, A, B, D2].forEach((f, i) => pluck(i * 0.13, f, v));
-      if (mine) {
-        [D, A, D2].forEach((f, i) => pluck(0.84 + i * 0.03, f, 0.3));
-        (['ge', 'na', 'na', 'ge', 'na', 'ge'] as const).forEach((s, i) => tabla(0.05 + i * 0.13, s, 0.28));
-        tabla(0.84, 'ge', 0.4);
-      }
-      return;
+      [D, FS, A, B, D2].forEach((f, i) => pluck(0.25 + i * 0.13, f, 0.3));
+      [D, A, D2].forEach((f, i) => pluck(1.05 + i * 0.03, f, 0.26));
+      (['ge', 'na', 'na', 'ge', 'na'] as const).forEach((s, i) => tabla(0.3 + i * 0.15, s, 0.24));
+    } else {
+      [D, A, D2].forEach((f, i) => pluck(0.8 + i * 0.05, f, 0.2));
     }
-    // A stack of chips being raked in, closing on a low, soft chord if it's yours.
-    const n = mine ? 16 : 8;
-    for (let i = 0; i < n; i++) chip(i * 0.045 + Math.random() * 0.025, vary(0.08, 0.35));
-    if (mine) [D, A, D2].forEach((f, i) => pluck(0.55 + i * 0.05, f, 0.24));
   },
 };
 
@@ -215,10 +247,11 @@ export function setSound(p: { soundStyle?: SoundStyle; volume?: number }): void 
 export function previewSound(): void {
   unlock();
   setTimeout(() => {
-    [0, 0.12, 0.24].forEach((t) => sound.card(t));
-    sound.chips(4, 0.5);
-    setTimeout(sound.turn, 1000);
-  }, 60);
+    [0, 0.14, 0.28].forEach((t) => sound.card(t));
+    sound.chips('bet', 0.75);
+    sound.chips('raise', 1.25);
+    setTimeout(sound.turn, 2000);
+  }, 150);
 }
 
 /** Seconds between dealt cards. The table animation uses the same number. */
@@ -230,8 +263,8 @@ export function playEvents(events: GameEvent[], view: RoomView): void {
       const n = view.players.filter((p) => p.hasCards).length * 3;
       for (let i = 0; i < n; i++) sound.card(0.45 + i * DEAL_GAP);
     } else if (e.type === 'bet') {
-      if (e.kind !== 'boot') sound.chips(e.raise ? 5 : 3, 0.4);
-      else if (e.playerId === view.youId) sound.chips(3, 0.3);
+      if (e.kind !== 'boot') sound.chips(e.raise ? 'raise' : 'bet', 0.5);
+      else if (e.playerId === view.youId) sound.chips('lay', 0.42);
     } else if (e.type === 'seen') { if (e.playerId === view.youId) sound.flip(); }
     else if (e.type === 'pack') sound.pack();
     else if (e.type === 'sideshow' && e.stage === 'asked') sound.ask();

@@ -113,8 +113,8 @@ export function RulesSheet({ open, onClose, view }: { open: boolean; onClose: ()
 }
 
 const STYLES: { id: SoundStyle; name: string; what: string }[] = [
-  { id: 'casino', name: 'Card room', what: 'Soft cards, clay chips and a wooden knock on your turn' },
-  { id: 'royal', name: 'Sitar and tabla', what: 'The same table, with plucked strings and drums' },
+  { id: 'casino', name: 'Card room', what: 'Real chips and cards, with a wooden knock on your turn' },
+  { id: 'royal', name: 'Sitar and tabla', what: 'Real chips and cards, with plucked strings and drums' },
 ];
 export function SoundSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { muted, soundStyle, volume } = useStore();
