@@ -10,6 +10,8 @@ export interface TableLayout {
   me: Pt;
   seats: Pt[];
   compact: boolean;
+  /** A phone on its side: very wide, very short */
+  squat: boolean;
 }
 
 /**
@@ -52,7 +54,7 @@ export function layoutTable(w: number, h: number, opponents: number): TableLayou
     y: Math.min(h - pod.bottom, Math.max(pod.top, table.y + fy * table.h)),
   }));
   return {
-    w, h, table, seats, compact,
+    w, h, table, seats, compact, squat,
     pot: { x: w / 2, y: squat ? h - 62 : table.y + table.h * (wide ? 0.5 : opponents === 5 ? 0.485 : opponents % 2 ? 0.54 : 0.42) },
     me: { x: w / 2, y: h + 30 },
   };

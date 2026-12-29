@@ -7,6 +7,7 @@ import { sound, toggleMute } from '../lib/sound';
 import { setChatPanel, useStore } from '../lib/store';
 import { ChatDrawer, ChatPanel } from './Chat';
 import { ChipStacks, Count } from './Chips';
+import { Commentary, SideShowDuel } from './Commentary';
 import { Dock } from './Dock';
 import { ChipFlights, Confetti } from './Fx';
 import { useSolo } from '../lib/mode';
@@ -170,6 +171,8 @@ export function Game({ view }: { view: RoomView }) {
 
               <ChipFlights where={where} pot={lay.pot} award={award} size={lay.compact ? 24 : 34} />
               <Confetti at={burst} />
+              <Commentary lay={lay} />
+              <SideShowDuel view={view} lay={lay} where={where} />
               <SideShowReveal />
 
               {!desktop && (
