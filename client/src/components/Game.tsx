@@ -105,7 +105,7 @@ export function Game({ view }: { view: RoomView }) {
   const lampR = lay.compact ? 150 : 250;
 
   return (
-    <div className="room flex h-full overflow-hidden" style={{ paddingTop: 'var(--safe-t)' }}>
+    <div className="room relative flex h-full overflow-hidden" style={{ paddingTop: 'var(--safe-t)' }}>
       <GoldDust />
       <Doors />
       <main className="relative flex min-w-0 flex-1 flex-col">

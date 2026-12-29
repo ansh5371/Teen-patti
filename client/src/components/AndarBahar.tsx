@@ -167,7 +167,7 @@ export function AndarBahar({ view }: { view: AndarView }) {
   const dealt = view.andar.length + view.bahar.length;
 
   return (
-    <div className="room flex h-full flex-col overflow-hidden" style={{ paddingTop: 'var(--safe-t)' }}>
+    <div className="room relative flex h-full flex-col overflow-hidden" style={{ paddingTop: 'var(--safe-t)' }}>
       <GoldDust />
       <Doors />
       <header className="relative z-30 flex h-13 flex-none items-center gap-1 pr-1 pl-2 sm:h-14 sm:px-4">

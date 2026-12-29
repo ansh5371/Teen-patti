@@ -52,7 +52,7 @@ body {
 
 /* The room: a carved jali screen in lamplight. */
 .room {
-  position: relative;
+  /* No position here: this file outranks the utility classes, and the pass-the-phone cover must stay fixed. */
   background:
     radial-gradient(70% 46% at 50% 0%, rgb(246 205 110 / 0.26), transparent 72%),
     radial-gradient(40% 40% at 0% 100%, rgb(168 28 60 / 0.16), transparent),
