@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { ChatMessage, GameEvent, AndarView, RoomView } from '../../../server/src/protocol';
+import type { AndarView, ChatMessage, GameEvent, RoomView, Variant } from '../../../server/src/protocol';
 
 export interface Profile { name: string; avatar: number }
 export type SoundStyle = 'casino' | 'royal';
@@ -26,6 +26,8 @@ interface State {
   /** Computer players in the solo build */
   rivals: number;
   vsComputer: boolean;
+  /** Teen Patti variation for the next table opened here */
+  variant: Variant;
   /** Names round the table when one phone is shared, else null */
   passNames: string[] | null;
   /** The phone is changing hands: cover the table until this person has it */
@@ -36,6 +38,8 @@ interface State {
   hostBlocked: boolean;
   soundStyle: SoundStyle;
   volume: number;
+  /** Tanpura and sitar in the background */
+  music: boolean;
   /** The dealer speaks aloud */
   dealerVoice: boolean;
   /** Hand whose deal we watched live. After a reconnect cards just appear instead. */
@@ -78,6 +82,7 @@ export const useStore = create<State>(() => ({
   muted: disk.get('muted', false),
   rivals: disk.get('rivals', 3),
   vsComputer: false,
+  variant: disk.get<Variant>('variant', 'classic'),
   passNames: null,
   handover: null,
   online: 'checking',
@@ -86,6 +91,7 @@ export const useStore = create<State>(() => ({
   soundStyle: disk.get<SoundStyle>('soundStyle', 'casino'),
   volume: disk.get('volume', 0.6),
   dealerVoice: disk.get('dealerVoice', true),
+  music: disk.get('music', false),
   dealtHand: 0,
   sideReveal: null,
   reactions: [],

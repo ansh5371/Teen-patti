@@ -93,6 +93,8 @@ export function voiceBus(): { c: AudioContext; out: AudioNode } | null {
   const c = ready();
   return c && { c, out: speech };
 }
+/** Music skips the filters too, and stays under everything else. */
+export const musicBus = (): { c: AudioContext; out: AudioNode } | null => { const c = ready(); return c && { c, out: dry }; };
 const vary = (x: number, by = 0.06) => x * (1 + (Math.random() - 0.5) * 2 * by);
 
 function envelope(c: BaseAudioContext, t: number, attack: number, len: number, vol: number, wet: number): GainNode {
@@ -194,6 +196,8 @@ function stringBuffer(c: BaseAudioContext, freq: number): AudioBuffer {
   const n = Math.round(rate / freq);
   let low = 0;
   for (let i = 0; i < n; i++) d[i] = low += ((Math.random() * 2 - 1) - low) * 0.45;
+  const mean = d.reduce((t, x) => t + x, 0) / n;
+  for (let i = 0; i < n; i++) d[i] -= mean;
   for (let i = n + 1; i < d.length; i++) d[i] = (d[i - n] * 0.5 + d[i - n - 1] * 0.5) * 0.9965;
   let peak = 0;
   for (const x of d) peak = Math.max(peak, Math.abs(x));

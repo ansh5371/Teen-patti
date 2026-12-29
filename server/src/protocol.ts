@@ -11,6 +11,9 @@ export interface Card {
   suit: Suit;
 }
 
+/** Muflis: the weakest hand wins. AK47: aces, kings, fours and sevens are wild. */
+export type Variant = 'classic' | 'muflis' | 'ak47';
+
 /** Table settings. Limits are multiples of the boot so they scale with it. */
 export interface Settings {
   boot: number;
@@ -27,6 +30,7 @@ export interface Settings {
   seenRaise: boolean;
   /** Broke players may take a fresh stack */
   allowRebuy: boolean;
+  variant: Variant;
 }
 
 export type Phase = 'lobby' | 'hand' | 'result';
@@ -217,7 +221,7 @@ export interface ServerToClient {
   bye: (r: { reason: 'kicked' | 'replaced' | 'closed' }) => void;
 }
 export interface ClientToServer {
-  create: (p: { name: string; avatar: number; rivals?: number; game?: 'andar' }, ack: (r: Ack<Session>) => void) => void;
+  create: (p: { name: string; avatar: number; rivals?: number; game?: 'andar'; variant?: Variant }, ack: (r: Ack<Session>) => void) => void;
   join: (p: JoinRequest, ack: (r: Ack<Session>) => void) => void;
   leave: (ack: (r: Ack) => void) => void;
   action: (a: Action, ack: (r: Ack) => void) => void;

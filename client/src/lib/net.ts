@@ -111,6 +111,7 @@ export async function createRoom(vsComputer = false, passNames: string[] | null 
   useStore.setState({ vsComputer, passNames });
   const r = await ask(socket.timeout(6000).emitWithAck('create', {
     ...useStore.getState().profile,
+    variant: useStore.getState().variant,
     ...(vsComputer ? { rivals: useStore.getState().rivals } : {}),
   }));
   if (r.ok) enter(r);

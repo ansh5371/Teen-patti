@@ -1,4 +1,4 @@
-import type { Card } from '../protocol.js';
+import type { Card, Suit, Variant } from '../protocol.js';
 
 /**
  * HAND RANKING — pure functions, no game state.
@@ -43,7 +43,29 @@ function runStrength(r: number[]): number {
   return r[0] - r[1] === 1 && r[1] - r[2] === 1 ? r[0] : 0;
 }
 
-export function evaluate(cards: Card[]): HandValue {
+/** AK47: these ranks stand in for any card. */
+export const WILD = [14, 13, 4, 7];
+const isWild = (c: Card) => WILD.includes(c.rank);
+
+/** The best hand the wild cards can make. */
+function evaluateWild(cards: Card[]): HandValue {
+  const own = cards.filter((c) => !isWild(c));
+  if (own.length === 3) return evaluate(cards);
+  // Two or three wild cards always make a trail: of the card left over, or of aces.
+  if (own.length < 2) {
+    const rank = own[0]?.rank ?? 14;
+    return evaluate([0, 1, 2].map(() => ({ rank, suit: 'S' }) as Card));
+  }
+  let best: HandValue | null = null;
+  for (const suit of ['S', 'H', 'D', 'C'] as Suit[]) for (let rank = 2; rank <= 14; rank++) {
+    const v = evaluate([...own, { rank, suit } as Card]);
+    if (!best || compareScores(v.score, best.score) > 0) best = v;
+  }
+  return best!;
+}
+
+export function evaluate(cards: Card[], variant: Variant = 'classic'): HandValue {
+  if (variant === 'ak47') return evaluateWild(cards);
   if (cards.length !== 3) throw new Error('A Teen Patti hand has exactly 3 cards');
   const r = cards.map((c) => c.rank as number).sort((a, b) => b - a);
   const sameSuit = cards.every((c) => c.suit === cards[0].suit);
@@ -72,9 +94,11 @@ export function evaluate(cards: Card[]): HandValue {
 }
 
 /** > 0 if a wins, < 0 if b wins, 0 for an exact tie. */
-export function compareHands(a: Card[], b: Card[]): number {
-  const x = evaluate(a).score;
-  const y = evaluate(b).score;
+export function compareHands(a: Card[], b: Card[], variant: Variant = 'classic'): number {
+  const d = compareScores(evaluate(a, variant).score, evaluate(b, variant).score);
+  return variant === 'muflis' ? -d : d; // Muflis turns the whole order upside down
+}
+export function compareScores(x: number[], y: number[]): number {
   for (let i = 0; i < Math.max(x.length, y.length); i++) {
     const d = (x[i] ?? 0) - (y[i] ?? 0);
     if (d) return d;
@@ -83,10 +107,10 @@ export function compareHands(a: Card[], b: Card[]): number {
 }
 
 /** Everyone sharing the best hand (usually one entry, more on an exact tie). */
-export function findWinners<T extends { cards: Card[] }>(entries: T[]): T[] {
+export function findWinners<T extends { cards: Card[] }>(entries: T[], variant: Variant = 'classic'): T[] {
   let best: T[] = [];
   for (const e of entries) {
-    const d = best.length ? compareHands(e.cards, best[0].cards) : 1;
+    const d = best.length ? compareHands(e.cards, best[0].cards, variant) : 1;
     if (d > 0) best = [e];
     else if (d === 0) best.push(e);
   }

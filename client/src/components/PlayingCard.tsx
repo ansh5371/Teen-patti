@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { WILD } from '../../../server/src/game/handRank';
 import type { Card, Suit } from '../../../server/src/protocol';
 import { Mandala, Paisley } from './ornaments';
 
@@ -169,7 +170,9 @@ export const CardBack = memo(function CardBack() {
 });
 
 /** A card with two real sides. Setting `card` + `faceUp` turns it over in 3D. */
-export function PlayingCard({ card, faceUp, width, small, won, delay = 0, slow }: {
+export function PlayingCard({ card, faceUp, width, small, won, delay = 0, slow, wild }: {
+  /** AK47 table: mark the cards that can be anything */
+  wild?: boolean;
   card: Card | null; faceUp: boolean; width: string; small?: boolean; won?: boolean; delay?: number; slow?: boolean;
 }) {
   const up = faceUp && !!card;
@@ -177,7 +180,7 @@ export function PlayingCard({ card, faceUp, width, small, won, delay = 0, slow }
     <div className={`card3d ${won ? 'card-won' : ''}`} style={{ width }}>
       <div className={`card3d-inner ${up ? 'up' : ''}`} style={{ transitionDelay: `${delay}s`, ['--flip' as string]: `${delay + (slow ? 0.5 : 0)}s`, ...(slow ? { transitionDuration: '1.15s', transitionTimingFunction: 'cubic-bezier(.75,.02,.3,1)' } : {}) }}>
         <div className="card3d-side"><CardBack /></div>
-        <div className="card3d-side card3d-front">{card && <CardFace card={card} small={small} />}</div>
+        <div className="card3d-side card3d-front">{card && <CardFace card={card} small={small} />}{wild && card && WILD.includes(card.rank) && <span className="wild" aria-label="Wild" />}</div>
       </div>
     </div>
   );

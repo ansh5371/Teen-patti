@@ -8,6 +8,7 @@ import { Arch, GoldDust } from './Ambience';
 import { Avatar, COURT } from './Faces';
 import { Divider, Mandala } from './ornaments';
 import { PlayingCard } from './PlayingCard';
+import { VARIANTS, variantOf } from '../lib/variants';
 import { Icon, IconButton, Sheet } from './ui';
 
 const PAIR: Card[] = [{ rank: 13, suit: 'S' }, { rank: 12, suit: 'H' }, { rank: 13, suit: 'D' }];
@@ -18,6 +19,7 @@ export function Home() {
   const connected = useStore((s) => s.connected);
   const rivals = useStore((s) => s.rivals);
   const online = useStore((s) => s.online);
+  const variant = useStore((s) => s.variant);
   const tables = useStore((s) => s.tables);
   // Invite links end in #ABC123 on the one-page build and /r/ABC123 on the server build.
   const invited = ONLINE_URL ? '' : (PAGE ? location.hash : location.pathname).match(/^(?:#|\/r\/)([A-Za-z0-9]{6})\/?$/)?.[1]?.toUpperCase() ?? '';
@@ -58,25 +60,25 @@ export function Home() {
       <div className="relative isolate mt-auto flex flex-col items-center lg:mb-auto lg:w-[520px] lg:pt-16">
         <Arch className="absolute -top-14 left-1/2 -z-20 w-[min(118vw,520px)] -translate-x-1/2 lg:-top-6 lg:w-[620px]" />
         <motion.svg viewBox="-100 -100 200 200" className="absolute top-[-6vh] left-1/2 -z-10 w-[min(92vw,400px)] opacity-30 lg:top-4 lg:w-[460px]" style={{ x: '-50%' }} animate={{ rotate: 360 }} transition={{ duration: 140, repeat: Infinity, ease: 'linear' }} fill="none" stroke="#f0cd7d" strokeWidth=".8" aria-hidden><Mandala /></motion.svg>
-        <div className="relative mb-7 flex justify-center lg:mb-10" style={{ height: 'clamp(140px, 24vh, 270px)' }}>
+        <div className="relative mb-4 flex h-[clamp(104px,15vh,150px)] justify-center lg:mb-10 lg:h-[clamp(140px,24vh,270px)]">
           {(andar ? PAIR : TRAIL).map((c, i) => (
             <motion.div key={`${title}${i}`} className="mx-[-14px]" style={{ zIndex: i === 1 ? 2 : 1 }}
               initial={{ y: -60, opacity: 0, rotate: 0 }}
               animate={{ y: i === 1 ? -4 : 12, opacity: 1, rotate: (i - 1) * 13 }}
               transition={{ delay: i * 0.12, type: 'spring', stiffness: 140, damping: 15 }}>
-              <PlayingCard card={c} faceUp={dealt} width="clamp(92px, 16vh, 184px)" delay={i * 0.14} />
+              <PlayingCard card={c} faceUp={dealt} width="var(--hero)" delay={i * 0.14} />
             </motion.div>
           ))}
         </div>
         <h1 className="font-display foil pb-1 text-center text-[clamp(54px,8.4vw,108px)] leading-[0.98] whitespace-nowrap">{title}</h1>
-        <Divider className="mt-4 w-60" />
-        <p className="mt-2 text-center text-lg text-mist">{andar ? 'One joker, two sides. Call where its twin will land.' : 'Play your friends online, or practise against the computer.'}</p>
+        <Divider className="mt-2 w-60 lg:mt-4" />
+        <p className="mt-1 text-center text-base text-balance text-mist lg:mt-2 lg:text-lg">{andar ? 'One joker, two sides. Call where its twin will land.' : 'Play your friends online, or practise against the computer.'}</p>
       </div>
 
-      <form className="panel relative mt-7 mb-auto w-full max-w-sm rounded-3xl p-5 lg:mt-auto"
+      <form className="panel relative mt-4 mb-auto w-full max-w-sm rounded-3xl p-5 lg:mt-auto"
         onSubmit={(e) => { e.preventDefault(); void (joining ? join() : andar ? run(openAndar) : !ONLINE_URL && reachable && run(() => createRoom())); }}>
         {!invited && (
-          <div className="mb-5 grid grid-cols-2 gap-1 rounded-2xl bg-black/35 p-1 ring-1 ring-gold/30" role="tablist" aria-label="Choose a game">
+          <div className="mb-4 grid grid-cols-2 gap-1 rounded-2xl bg-black/35 p-1 ring-1 ring-gold/30" role="tablist" aria-label="Choose a game">
             {([['teen', 'Teen Patti'], ['andar', 'Andar Bahar']] as const).map(([id, name]) => (
               <button key={id} type="button" role="tab" aria-selected={game === id} onClick={() => { useStore.setState({ game: id }); disk.set('game', id); }}
                 className={`btn font-display px-1 text-lg font-normal ${game === id ? 'btn-gold' : 'text-gilt'}`}>{name}</button>
@@ -102,23 +104,32 @@ export function Home() {
           <input id="name" className="field" maxLength={14} autoComplete="nickname" placeholder="What friends call you"
             value={profile.name} onChange={(e) => saveProfile({ name: e.target.value })} />
         </div>
-        <div className="mt-4 grid grid-cols-4 gap-x-1 gap-y-2" role="radiogroup" aria-label="Who you are at the table">
+        <div className="mt-3 grid grid-cols-4 gap-x-1 gap-y-1.5" role="radiogroup" aria-label="Who you are at the table">
           {COURT.map((who, i) => (
             <button key={who} type="button" role="radio" aria-checked={profile.avatar === i} onClick={() => saveProfile({ avatar: i })}
               className="flex cursor-pointer flex-col items-center gap-0.5">
-              <span className={`rounded-full transition-all duration-300 ${profile.avatar === i ? 'scale-105 shadow-[0_0_0_2px_#f6de9c,0_0_20px_5px_rgb(246_205_110/.5)]' : 'opacity-75 hover:opacity-100'}`}><Avatar avatar={i} size={58} /></span>
+              <span className={`rounded-full transition-all duration-300 ${profile.avatar === i ? 'scale-105 shadow-[0_0_0_2px_#f6de9c,0_0_20px_5px_rgb(246_205_110/.5)]' : 'opacity-75 hover:opacity-100'}`}><Avatar avatar={i} size="clamp(50px, 6.4vh, 58px)" /></span>
               <span className={`text-sm leading-tight ${profile.avatar === i ? 'font-semibold text-gilt' : 'text-mist'}`}>{who}</span>
             </button>
           ))}
         </div>
 
-        {andar ? (
+        {andar ? !invited && (
           <>
             <button type="button" className={`btn mt-5 min-h-14 w-full text-lg ${joining ? 'btn-quiet' : 'btn-gold'}`} disabled={busy || !connected} onClick={() => run(openAndar)}>{joining ? 'Open my own table' : 'Sit at the table'}</button>
             <p className="mt-2 text-sm leading-snug text-mist">{PAGE ? 'Here you play Munim ji by yourself.' : 'Start by yourself. Friends can join at any time with your invite link.'}</p>
             {PAGE && ONLINE_URL && <a className="btn btn-onyx mt-3 w-full" href={ONLINE_URL} target="_blank" rel="noopener">Play online with friends</a>}
           </>
         ) : <>
+        {!joining && <>
+          <div className="mt-5 grid grid-cols-3 gap-2" role="radiogroup" aria-label="Variation">
+            {VARIANTS.map((v) => (
+              <button key={v.id} type="button" role="radio" aria-checked={variant === v.id} className={`btn px-1 ${variant === v.id ? 'btn-gold' : 'btn-quiet'}`}
+                onClick={() => { useStore.setState({ variant: v.id }); disk.set('variant', v.id); }}>{v.name}</button>
+            ))}
+          </div>
+          <p className="mt-1.5 text-center text-sm leading-snug text-mist">{variantOf(variant).what}</p>
+        </>}
         {ONLINE_URL ? (
           <>
             <a className="btn btn-gold mt-5 min-h-14 w-full text-lg" href={ONLINE_URL} target="_blank" rel="noopener">Play online with friends</a>

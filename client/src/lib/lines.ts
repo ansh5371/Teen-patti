@@ -33,11 +33,12 @@ export function winLines(view: RoomView): Line[] {
   const r = view.result;
   if (!r) return [];
   const seed = `${view.code}${view.handNo}`;
+  const rare = view.settings.variant === 'classic'; // wild cards make trails an everyday thing
   const w = r.winners[0];
   const k = view.board.find((b) => b.id === w.id)?.streak ?? 0;
   const out = [r.winners.length > 1
     ? line('tie', seed, 'cheer', { n: r.winners.map((x) => x.name).join(' and ') })
-    : line(r.handName?.startsWith('Trail') ? 'trail' : r.handName?.startsWith('Pure') ? 'pure' : k >= 3 ? 'streak' : r.handName ? 'winShow' : 'winFold', seed, 'cheer', { n: w.name, a: fmt(w.amount), h: r.handName ?? '', k }, w.name)];
+    : line(rare && r.handName?.startsWith('Trail') ? 'trail' : rare && r.handName?.startsWith('Pure') ? 'pure' : k >= 3 ? 'streak' : r.handName ? 'winShow' : 'winFold', seed, 'cheer', { n: w.name, a: fmt(w.amount), h: r.handName ?? '', k }, w.name)];
   for (const p of view.players) {
     if (p.hasCards && p.chips < view.settings.boot) out.push(line('roast', seed + p.name, 'roast', { n: p.name }, p.name));
   }

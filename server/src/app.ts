@@ -126,6 +126,7 @@ export function createApp({ clientOrigin, maxRooms = 500 }: AppOptions = {}) {
         return { ok: true, code: table.code, token: m.token, playerId: m.id };
       }
       room = newRoom();
+      if (p.data.variant) room.settings = { ...room.settings, variant: p.data.variant };
       const m = room.join(p.data, conn);
       me = m.id;
       if (p.data.rivals) room.playComputer(m.id, p.data.rivals);

@@ -5,8 +5,10 @@ import { previewSound, setSound, toggleMute } from '../lib/sound';
 import { act, leaveRoom } from '../lib/net';
 import { setCards, useStore, type SoundStyle } from '../lib/store';
 import { fmt } from '../lib/hooks';
+import { setMusic } from '../lib/music';
 import { setDealerVoice } from '../lib/voice';
 import { PlayingCard } from './PlayingCard';
+import { variantOf } from '../lib/variants';
 import { Sheet } from './ui';
 
 const c = (rank: number, suit: string) => ({ rank, suit }) as Card;
@@ -37,6 +39,8 @@ export function RulesSheet({ open, onClose, view }: { open: boolean; onClose: ()
             className={`btn flex-1 px-1 text-[15px] ${tab === k ? 'btn-gold' : 'btn-quiet'}`}>{name}</button>
         ))}
       </div>
+
+      {tab !== 'online' && s.variant !== 'classic' && <p className="plate mb-4 rounded-xl px-4 py-3 leading-snug"><b className="text-gilt">{variantOf(s.variant).name}.</b> {variantOf(s.variant).what}{s.variant === 'muflis' ? ' Read the list of hands from the bottom up.' : ' Everything else is as usual.'}</p>}
 
       {tab === 'play' && (
         <div>
@@ -123,7 +127,7 @@ const STYLES: { id: SoundStyle; name: string; what: string }[] = [
   { id: 'royal', name: 'Sitar and tabla', what: 'Real chips and cards, with plucked strings and drums' },
 ];
 export function SoundSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { muted, soundStyle, volume, dealerVoice } = useStore();
+  const { muted, soundStyle, volume, dealerVoice, music } = useStore();
   return (
     <Sheet open={open} onClose={onClose} title="Sound">
       <div className="flex flex-col gap-2.5" role="radiogroup" aria-label="Sound style">
@@ -139,6 +143,10 @@ export function SoundSheet({ open, onClose }: { open: boolean; onClose: () => vo
       <button type="button" role="switch" aria-checked={dealerVoice && !muted} className={`btn mt-5 w-full ${dealerVoice && !muted ? 'btn-gold' : 'btn-quiet'}`}
           onClick={() => { if (muted) toggleMute(); setDealerVoice(muted || !dealerVoice); }}>
           {dealerVoice && !muted ? "Dealer's voice is on" : "Turn on the dealer's voice"}
+      </button>
+      <button type="button" role="switch" aria-checked={music && !muted} className={`btn mt-2.5 w-full ${music && !muted ? 'btn-gold' : 'btn-quiet'}`}
+        onClick={() => { if (muted) toggleMute(); setMusic(muted || !music); }}>
+        {music && !muted ? 'Palace music is on' : 'Turn on palace music'}
       </button>
       <label className="mt-5 block text-mist" htmlFor="volume">Volume</label>
       <input id="volume" type="range" min="0.1" max="1" step="0.05" value={volume} className="h-12 w-full accent-gold"

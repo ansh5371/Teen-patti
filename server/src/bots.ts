@@ -1,4 +1,4 @@
-import type { Action, Card, RoomView } from './protocol.js';
+import type { Action, Card, RoomView, Variant } from './protocol.js';
 import { REACTIONS } from './protocol.js';
 import { RuleError } from './game/hand.js';
 import type { Room } from './room.js';
@@ -17,13 +17,13 @@ export const BOTS: Style[] = [
 
 const DECK = newDeck();
 /** Share of random hands these cards beat, by sampling. A guess, so a cheap RNG will do. */
-function strength(cards: Card[]): number {
+function strength(cards: Card[], variant: Variant): number {
   let better = 0;
   const N = 240;
   for (let i = 0; i < N; i++) {
     const hand = new Set<Card>();
     while (hand.size < 3) hand.add(DECK[Math.floor(Math.random() * 52)]);
-    const d = compareHands(cards, [...hand]);
+    const d = compareHands(cards, [...hand], variant);
     better += d > 0 ? 1 : d === 0 ? 0.5 : 0;
   }
   return better / N;
@@ -38,7 +38,7 @@ export function decide(view: RoomView, s: Style): Action | null {
   const l = view.legal;
   const turnId = view.turn!.turnId;
   const luck = Math.random();
-  const p = me.cards ? strength(me.cards) : 0.5;
+  const p = me.cards ? strength(me.cards, view.settings.variant) : 0.5;
 
   if (view.sideShow) return { type: 'sideShowReply', accept: p > 0.6 || luck < 0.45, turnId };
   if (!l) return null;
@@ -62,6 +62,14 @@ export function decide(view: RoomView, s: Style): Action | null {
   if (l.sideShow !== null && p > 0.4 && p < 0.88 && luck < 0.4) return { type: 'sideShow', turnId };
   const raise = l.raise !== null && (p > 0.88 ? Math.random() < 0.6 : p > 0.7 ? Math.random() < s.brave * 0.35 : bluff);
   return { type: 'bet', raise, turnId };
+}
+
+/** Portraits by group, so a computer player never turns up wearing somebody else's face. */
+const FACES = [[0, 1, 2, 6], [3, 4, 5, 7]];
+function face(r: Room, own: number): number {
+  const taken = new Set([...r.members.values()].map((m) => m.avatar));
+  if (!taken.has(own)) return own;
+  return FACES.find((g) => g.includes(own))!.find((x) => !taken.has(x)) ?? own;
 }
 
 /** Puts a computer player in an empty seat and plays it for as long as it sits there. */
@@ -103,7 +111,7 @@ export function seatBot(r: Room): void {
       if (move) r.act(id, move);
     });
   };
-  r.join({ name: s.name, avatar: s.avatar, bot: true }, {
+  r.join({ name: s.name, avatar: face(r, s.avatar), bot: true }, {
     send: (event, ...args) => { if (event === 'state') onState((args[0] as { view: RoomView }).view); },
   });
 }

@@ -10,6 +10,7 @@ import { Avatar } from './Faces';
 import { Divider } from './ornaments';
 import { LeaderboardSheet } from './Leaderboard';
 import { RulesSheet } from './Sheets';
+import { VARIANTS, variantOf } from '../lib/variants';
 import { copyText, Icon, ICONS } from './ui';
 
 export const inviteLink = (code: string, game = 'Teen Patti') => (PAGE ? `${PAGE_URL}#${code}` : `${location.origin}/r/${code}${game === 'Andar Bahar' ? '?g=andar' : ''}`);
@@ -139,6 +140,13 @@ export function Lobby({ view }: { view: RoomView }) {
             <section className="panel rounded-3xl p-4">
               <h2 className="font-display mb-2 text-2xl text-gilt">Table rules</h2>
               {!me.isHost && <p className="mb-1 text-mist">Set by the host.</p>}
+              <div className="mb-1 grid grid-cols-3 gap-2" role="radiogroup" aria-label="Variation">
+                {VARIANTS.map((v) => (
+                  <button key={v.id} type="button" role="radio" aria-checked={s.variant === v.id} disabled={!me.isHost} className={`btn px-1 ${s.variant === v.id ? 'btn-gold' : 'btn-quiet'}`}
+                    onClick={() => act({ type: 'settings', settings: { ...s, variant: v.id } })}>{v.name}</button>
+                ))}
+              </div>
+              <p className="mb-2 leading-snug text-mist">{variantOf(s.variant).what}</p>
               <Stepper label="Boot" hint="Everyone's ante" k="boot" s={s} editable={me.isHost} />
               <Stepper label="Starting chips" k="stackX" s={s} editable={me.isHost} />
               <Stepper label="Biggest bet" hint="Seen. Blind is half" k="maxBetX" s={s} editable={me.isHost} />

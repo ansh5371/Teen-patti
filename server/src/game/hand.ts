@@ -1,4 +1,4 @@
-import type { BetKind, Card, GameEvent, LegalActions, ResultReason } from '../protocol.js';
+import type { BetKind, Card, GameEvent, LegalActions, ResultReason, Variant } from '../protocol.js';
 import { shuffledDeck } from './cards.js';
 import { compareHands, evaluate, findWinners } from './handRank.js';
 
@@ -6,6 +6,7 @@ import { compareHands, evaluate, findWinners } from './handRank.js';
 export class RuleError extends Error {}
 
 export interface HandConfig {
+  variant?: Variant;
   boot: number;
   maxBet: number;
   potLimit: number;
@@ -221,13 +222,13 @@ export class TeenPattiHand {
     const to = this.get(id);
     this.sideShow = null;
     if (accept) {
-      const loser = compareHands(from.cards, to.cards) > 0 ? to : from;
+      const loser = compareHands(from.cards, to.cards, this.cfg.variant) > 0 ? to : from;
       this.events.push({ type: 'sideshow', stage: 'accepted', from: from.id, to: to.id, loser: loser.id });
       this.events.push({
         type: 'sideshowReveal',
         loserId: loser.id,
         hands: [from, to].map((x) => ({
-          playerId: x.id, name: x.name, cards: x.cards, handName: evaluate(x.cards).name,
+          playerId: x.id, name: x.name, cards: x.cards, handName: evaluate(x.cards, this.cfg.variant).name,
         })),
       });
       this.fold(loser, false);
@@ -328,7 +329,7 @@ export class TeenPattiHand {
 
   /** An exact tie splits the pot. */
   private showdown(reason: ResultReason): void {
-    this.finish(reason, findWinners(this.active), true);
+    this.finish(reason, findWinners(this.active, this.cfg.variant), true);
   }
 
   private finish(reason: ResultReason, winners: HandPlayer[], reveal: boolean): void {
@@ -346,7 +347,7 @@ export class TeenPattiHand {
         return { id: w.id, name: w.name, amount };
       }),
       revealed: reveal ? this.active.map((p) => p.id) : [],
-      handName: reveal ? evaluate(winners[0].cards).name : null,
+      handName: reveal ? evaluate(winners[0].cards, this.cfg.variant).name : null,
     };
     this.sideShow = null;
     this.events.push({ type: 'result' });

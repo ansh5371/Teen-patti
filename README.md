@@ -3,6 +3,10 @@
 Real-time Teen Patti for 2–6 friends, on phones and desktops. React + TypeScript + Tailwind + Framer Motion on the front, Node + Express + Socket.IO behind it. Virtual chips only, for fun: no payments, no cash-out.
 
 
+## Variations
+
+The host picks one on the front page or in the lobby. **Classic**: strongest hand wins. **Muflis**: weakest hand wins. **AK47**: aces, kings, fours and sevens are wild. Hand ranking for all three is in `server/src/game/handRank.ts`.
+
 ## Andar Bahar
 
 The second game, picked on the front page. The dealer turns up a joker, then deals to Andar and Bahar in turn until a card matches its rank. Bet on a side, on how many cards it takes, or both. One person can start alone and friends join by link at any time: with company, betting closes 12 seconds after the first person is ready and rounds start by themselves. The rules live in `server/src/andar.ts` (payouts in `protocol.ts`), and `server/test/andar.test.ts` checks that every bet returns between 94% and 100% over time.

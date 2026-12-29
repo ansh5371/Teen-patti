@@ -19,6 +19,7 @@ import { TableFelt } from './ornaments';
 import { PlayingCard } from './PlayingCard';
 import { Seat } from './Seat';
 import { MenuSheet, RulesSheet, SoundSheet } from './Sheets';
+import { variantOf } from '../lib/variants';
 import { Icon, IconButton, ICONS } from './ui';
 import { Doors, GoldDust, Rays } from './Ambience';
 
@@ -112,7 +113,7 @@ export function Game({ view }: { view: RoomView }) {
           {solo ? <span className="font-display pl-1 text-2xl text-gilt">Teen Patti</span> : <button type="button" className="btn btn-quiet gap-1.5 px-3 text-base tracking-wider" onClick={() => invite(view.code)} aria-label={`Invite friends to table ${view.code}`}>
             {view.code}<Icon d={ICONS.share} size={17} />
           </button>}
-          <span className="ml-2 truncate text-mist max-[400px]:hidden">Hand {view.handNo}</span>
+          <span className="ml-2 truncate text-mist max-[400px]:hidden">{view.settings.variant !== 'classic' && `${variantOf(view.settings.variant).name}, `}Hand {view.handNo}</span>
           <div className="ml-auto flex">
             <IconButton label="Leaderboard" onClick={() => setSheet('board')}><Icon d={ICONS.trophy} /></IconButton>
             <IconButton label="Hand rankings and rules" onClick={() => setSheet('rules')}><Icon d={ICONS.help} /></IconButton>
@@ -147,6 +148,7 @@ export function Game({ view }: { view: RoomView }) {
                           <span className={`font-display text-gilt ${lay.compact ? 'text-2xl' : 'text-4xl'}`} aria-label={`Pot ${view.pot}`}><Count value={view.pot} /></span>
                         </motion.div>
                         <div className={`mt-0.5 whitespace-nowrap text-ivory/85 ${lay.compact ? 'text-[13px]' : 'text-base'}`}>Stake {fmt(view.stake)}</div>
+                        {view.settings.variant !== 'classic' && <div className={`font-semibold whitespace-nowrap text-gilt ${lay.compact ? 'text-[13px] leading-4' : 'text-base'}`}>{variantOf(view.settings.variant).short}</div>}
                       </motion.div>
                     )}
                   </AnimatePresence>
@@ -166,7 +168,7 @@ export function Game({ view }: { view: RoomView }) {
               <Dealer lay={lay} />
               <SideShowDuel view={view} lay={lay} where={where} />
               <SideShowReveal />
-              <AnimatePresence>{settled && <RoyalHand key={view.handNo} name={over!.handName ?? ''} />}</AnimatePresence>
+              <AnimatePresence>{settled && view.settings.variant === 'classic' && <RoyalHand key={view.handNo} name={over!.handName ?? ''} />}</AnimatePresence>
 
               {!desktop && (
                 <button type="button" aria-label={`Chat${unread ? `, ${unread} new` : ''}`} onClick={() => useStore.setState({ chatOpen: true, unread: 0 })}

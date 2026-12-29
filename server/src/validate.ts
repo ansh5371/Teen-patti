@@ -8,12 +8,15 @@ const name = z.string()
   .pipe(z.string().min(1));
 const avatar = z.number().int().min(0).max(7);
 
+const variant = z.enum(['classic', 'muflis', 'ak47']);
+
 export const createSchema = z.object({
   name,
   avatar,
   /** Set to play this many computer players at once */
   rivals: z.number().int().min(1).max(5).optional(),
   game: z.literal('andar').optional(),
+  variant: variant.optional(),
 });
 
 export const joinSchema: z.ZodType<JoinRequest> = z.object({
@@ -38,6 +41,7 @@ const settings = z.object({
   maxBlindTurns: z.number().int().min(0).max(20),
   seenRaise: z.boolean(),
   allowRebuy: z.boolean(),
+  variant: variant.default('classic'),
 });
 
 const turnId = z.number().int();

@@ -91,7 +91,7 @@ export function Seat({ p, view, at, from, order, dealtCount, compact, chips, won
                 transition={live && !revealed && view.turn?.turnId === 1 && view.phase === 'hand'
                   ? { delay: dealDelay(order, i, dealtCount), type: 'spring', stiffness: 190, damping: 23, opacity: { delay: dealDelay(order, i, dealtCount), duration: 0.05 } }
                   : { type: 'spring', stiffness: 240, damping: 24 }}>
-                <PlayingCard card={p.cards?.[i] ?? null} faceUp={revealed} width={`${cw}px`} small won={won} delay={revealed ? i * 0.35 : 0} />
+                <PlayingCard card={p.cards?.[i] ?? null} wild={view.settings.variant === 'ak47'} faceUp={revealed} width={`${cw}px`} small won={won} delay={revealed ? i * 0.35 : 0} />
               </motion.div>
             ))}
           </AnimatePresence>

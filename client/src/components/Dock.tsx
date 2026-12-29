@@ -63,7 +63,7 @@ function MyCards({ me, view, order, dealtCount, won, throwFrom, fresh }: {
           transition={live && view.turn?.turnId === 1 && !holding && !me.cards
             ? { delay: dealDelay(order, i, dealtCount), type: 'spring', stiffness: 170, damping: 22, opacity: { delay: dealDelay(order, i, dealtCount), duration: 0.05 } }
             : { type: 'spring', stiffness: 300, damping: 24 }}>
-          <PlayingCard card={me.cards?.[i] ?? null} faceUp={!hidden} width="var(--card-w)" won={won} delay={fresh ? [0.05, 0.3, 0.8][i] : i * 0.1} slow={fresh && i === 2} />
+          <PlayingCard card={me.cards?.[i] ?? null} wild={view.settings.variant === 'ak47'} faceUp={!hidden} width="var(--card-w)" won={won} delay={fresh ? [0.05, 0.3, 0.8][i] : i * 0.1} slow={fresh && i === 2} />
         </motion.div>
       ))}
       {holding && (
@@ -243,7 +243,7 @@ export function Dock({ view, me, chips, order, dealtCount, won, throwFrom }: {
               // Say nothing until the last card has turned.
               <motion.div key={`${view.handNo}${me.handName}`} className="max-w-full leading-tight" initial={fresh ? { opacity: 0, y: 6 } : false} animate={{ opacity: 1, y: 0 }} transition={{ delay: fresh ? 1.9 : 0 }}>
                 <div className="text-sm text-ivory sm:text-base">{me.handName}</div>
-                {open && me.status === 'seen' && <Strength pct={strength(me.cards)} late={fresh} />}
+                {open && me.status === 'seen' && <Strength pct={strength(me.cards, view.settings.variant)} late={fresh} />}
               </motion.div>
             ) : <span className="text-sm leading-tight text-ivory sm:text-base">{view.legal?.see ? 'Hold to look' : ''}</span>}
           </div>

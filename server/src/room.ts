@@ -43,7 +43,7 @@ const freshStats = (buyIn: number): Stats => ({
 });
 
 export const DEFAULT_SETTINGS: Settings = {
-  boot: 10, stackX: 200, maxBetX: 64, potLimitX: 300, turnSeconds: 20, maxBlindTurns: 4, seenRaise: true, allowRebuy: true,
+  boot: 10, stackX: 200, maxBetX: 64, potLimitX: 300, turnSeconds: 20, maxBlindTurns: 4, seenRaise: true, allowRebuy: true, variant: 'classic',
 };
 
 const DEAL_MS = 2200; // the first player's clock waits for the deal animation
@@ -333,6 +333,7 @@ export class Room {
       players.map((m) => ({ id: m.id, name: m.name, chips: m.chips })),
       players.indexOf(dealer),
       {
+        variant: this.settings.variant,
         boot: this.settings.boot,
         maxBet: this.settings.boot * this.settings.maxBetX,
         potLimit: this.settings.boot * this.settings.potLimitX,
@@ -486,7 +487,7 @@ export class Room {
           lastAction: p?.lastAction ?? null,
           hasCards: !!p,
           cards: maySee ? p!.cards : null,
-          handName: maySee ? evaluate(p!.cards).name : null,
+          handName: maySee ? evaluate(p!.cards, this.settings.variant).name : null,
         };
       });
 

@@ -75,7 +75,7 @@ function openTable(raw: unknown, solo: boolean): Reply {
     const letters = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
     const code = solo ? SOLO_CODE : Array.from({ length: 6 }, () => letters[randomInt(letters.length)]).join('');
     const r = (room = new Room(code));
-    r.settings = { ...r.settings, turnSeconds: 30 };
+    r.settings = { ...r.settings, turnSeconds: 30, variant: p.data.variant ?? 'classic' };
     const m = r.join(p.data, local);
     me = m.id;
     if (solo) {
@@ -121,6 +121,7 @@ function openPass(names: string[]): Reply {
     leaveAny();
     const r = (room = new Room(PASS_CODE));
     r.untimed = true;
+    r.settings = { ...r.settings, variant: useStore.getState().variant };
     passing = true;
     names.forEach((name, i) => {
       const p = createSchema.safeParse({ name, avatar: (useStore.getState().profile.avatar + i) % 8 });
