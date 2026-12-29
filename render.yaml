@@ -1,0 +1,8 @@
+# Render blueprint: New > Blueprint, pick your repo, done.
+services:
+  - type: web
+    name: teen-patti
+    runtime: docker
+    plan: free
+    region: singapore # closest to India
+    healthCheckPath: /healthz

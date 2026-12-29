@@ -1,0 +1,122 @@
+import { motion } from 'framer-motion';
+import { useEffect, useState } from 'react';
+import type { Card } from '../../../server/src/protocol';
+import { SOLO } from '../lib/mode';
+import { createRoom, joinRoom, rejoin, savedSession } from '../lib/net';
+import { disk, saveProfile, toast, useStore } from '../lib/store';
+import { Avatar, Divider } from './ornaments';
+import { PlayingCard } from './PlayingCard';
+
+const TRAIL: Card[] = [{ rank: 14, suit: 'H' }, { rank: 14, suit: 'S' }, { rank: 14, suit: 'D' }];
+
+export function Home() {
+  const profile = useStore((s) => s.profile);
+  const connected = useStore((s) => s.connected);
+  const rivals = useStore((s) => s.rivals);
+  const invited = SOLO ? '' : location.pathname.match(/^\/r\/([A-Za-z0-9]{6})\/?$/)?.[1]?.toUpperCase() ?? '';
+  const [code, setCode] = useState(invited);
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(() => (SOLO ? null : savedSession()));
+  const [dealt, setDealt] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setDealt(true), 450);
+    return () => clearTimeout(t);
+  }, []);
+
+  const run = async (fn: () => Promise<unknown>) => {
+    if (!profile.name.trim()) {
+      toast('Enter your name first');
+      document.getElementById('name')?.focus();
+      return;
+    }
+    setBusy(true);
+    await fn();
+    setBusy(false);
+  };
+  const join = () => run(async () => {
+    if (code.length !== 6) return toast('The code has 6 characters');
+    await joinRoom(code);
+  });
+  const joining = code.length > 0;
+
+  return (
+    <main className="room scroll-thin flex h-full flex-col items-center overflow-y-auto px-5 py-6 lg:flex-row lg:justify-center lg:gap-24"
+      style={{ paddingTop: 'calc(24px + var(--safe-t))', paddingBottom: 'calc(24px + var(--safe-b))' }}>
+      <div className="mt-auto flex flex-col items-center lg:mb-auto">
+        <div className="relative mb-7 flex justify-center lg:mb-10" style={{ height: 'clamp(140px, 24vh, 270px)' }}>
+          {TRAIL.map((c, i) => (
+            <motion.div key={i} className="mx-[-14px]" style={{ zIndex: i === 1 ? 2 : 1 }}
+              initial={{ y: -60, opacity: 0, rotate: 0 }}
+              animate={{ y: i === 1 ? -4 : 12, opacity: 1, rotate: (i - 1) * 13 }}
+              transition={{ delay: i * 0.12, type: 'spring', stiffness: 140, damping: 15 }}>
+              <PlayingCard card={c} faceUp={dealt} width="clamp(92px, 16vh, 184px)" delay={i * 0.14} />
+            </motion.div>
+          ))}
+        </div>
+        <h1 className="font-display text-center text-[clamp(52px,9vw,104px)] leading-[0.95] text-gilt"
+          style={{ textShadow: '0 2px 0 #8f5d18, 0 12px 34px rgb(0 0 0 / .6)' }}>
+          Teen Patti
+        </h1>
+        <Divider className="mt-4 w-60" />
+        <p className="mt-2 text-center text-lg text-mist">{SOLO ? 'Three cards. Nerve does the rest.' : 'Open a table, share the code, play.'}</p>
+      </div>
+
+      <form className="panel mt-7 mb-auto w-full max-w-sm rounded-3xl p-5 lg:mt-auto"
+        onSubmit={(e) => { e.preventDefault(); void (joining ? join() : run(createRoom)); }}>
+        {saved && (
+          <button type="button" className="btn btn-onyx mb-5 w-full" disabled={busy || !connected}
+            onClick={async () => {
+              setBusy(true);
+              if (!(await rejoin(saved))) {
+                toast('That table has closed');
+                setSaved(null);
+              }
+              setBusy(false);
+            }}>
+            Return to table {saved.code}
+          </button>
+        )}
+        <label className="mb-1 block text-mist" htmlFor="name">Your name</label>
+        <div className="flex items-center gap-3">
+          <Avatar name={profile.name || '?'} avatar={profile.avatar} size={56} />
+          <input id="name" className="field" maxLength={14} autoComplete="nickname" placeholder={SOLO ? 'Your name' : 'What friends call you'}
+            value={profile.name} onChange={(e) => saveProfile({ name: e.target.value })} />
+        </div>
+        <div className="mt-3 grid grid-cols-8 gap-1" role="radiogroup" aria-label="Avatar colour">
+          {Array.from({ length: 8 }, (_, i) => (
+            <button key={i} type="button" role="radio" aria-checked={profile.avatar === i} aria-label={`Colour ${i + 1}`}
+              onClick={() => saveProfile({ avatar: i })}
+              className={`grid h-12 cursor-pointer place-items-center rounded-xl ${profile.avatar === i ? 'bg-gilt/15 ring-2 ring-gold' : ''}`}>
+              <Avatar name={profile.name || '?'} avatar={i} size="min(34px, 90%)" />
+            </button>
+          ))}
+        </div>
+
+        {SOLO && (
+          <fieldset className="mt-5">
+            <legend className="mb-1 text-mist">Computer players</legend>
+            <div className="flex gap-2">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button key={n} type="button" aria-pressed={rivals === n} className={`btn flex-1 px-0 ${rivals === n ? 'btn-gold' : 'btn-quiet'}`}
+                  onClick={() => { useStore.setState({ rivals: n }); disk.set('rivals', n); }}>{n}</button>
+              ))}
+            </div>
+          </fieldset>
+        )}
+        <button type="button" className={`btn mt-5 w-full text-lg ${joining ? 'btn-quiet' : 'btn-gold'}`} disabled={busy || !connected}
+          onClick={() => run(createRoom)}>
+          {SOLO ? 'Deal me in' : 'Open a new table'}
+        </button>
+        {!SOLO && <><label className="mt-5 mb-1 block text-mist" htmlFor="code">{invited ? 'You were invited to table' : 'Or join with a code'}</label>
+        <div className="flex gap-2">
+          <input id="code" className="field font-bold tracking-[0.22em] uppercase placeholder:font-normal placeholder:tracking-normal placeholder:normal-case"
+            maxLength={6} autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="6 characters"
+            value={code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} />
+          <button type="button" onClick={join} className={`btn ${joining ? 'btn-gold' : 'btn-onyx'}`} disabled={busy || !connected}>Join</button>
+        </div></>}
+        {!connected && <p className="mt-3 text-center text-mist" role="status">Connecting to the server…</p>}
+        <p className="mt-4 text-center text-sm text-mist">Virtual chips only, for fun.</p>
+      </form>
+    </main>
+  );
+}

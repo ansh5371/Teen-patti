@@ -1,0 +1,59 @@
+import type { Action, Card, RoomView } from '../../../server/src/protocol';
+import { shuffledDeck } from '../../../server/src/game/cards';
+import { compareHands } from '../../../server/src/game/handRank';
+
+/** How a computer player leans. 0 to 1 each. */
+export interface Style { name: string; avatar: number; brave: number; blind: number }
+export const BOTS: Style[] = [
+  { name: 'Priya', avatar: 5, brave: 0.35, blind: 0.45 },
+  { name: 'Kabir', avatar: 1, brave: 0.75, blind: 0.8 },
+  { name: 'Meera', avatar: 3, brave: 0.2, blind: 0.3 },
+  { name: 'Rohan', avatar: 2, brave: 0.55, blind: 0.65 },
+  { name: 'Zoya', avatar: 4, brave: 0.45, blind: 0.5 },
+];
+
+/** Share of random hands these cards beat, by sampling. */
+function strength(cards: Card[]): number {
+  let better = 0;
+  const N = 240;
+  for (let i = 0; i < N; i++) {
+    const d = compareHands(cards, shuffledDeck().slice(0, 3));
+    better += d > 0 ? 1 : d === 0 ? 0.5 : 0;
+  }
+  return better / N;
+}
+
+/**
+ * Picks a move from the bot's OWN view of the table, the same object a remote
+ * player would be sent. So bots can't see anyone's cards, or their own while blind.
+ */
+export function decide(view: RoomView, s: Style): Action | null {
+  const me = view.players.find((p) => p.id === view.youId)!;
+  const l = view.legal;
+  const turnId = view.turn!.turnId;
+  const luck = Math.random();
+  const p = me.cards ? strength(me.cards) : 0.5;
+
+  if (view.sideShow) return { type: 'sideShowReply', accept: p > 0.6 || luck < 0.45, turnId };
+  if (!l) return null;
+  const cost = l.call ?? l.allIn ?? 0;
+  const heavy = cost / Math.max(1, me.chips); // how much this bet would hurt
+
+  if (l.see && (luck > s.blind || heavy > 0.12)) return { type: 'see' };
+  if (l.allIn !== null) return p > 0.62 - s.brave * 0.2 ? { type: 'allIn', turnId } : { type: 'pack', turnId };
+
+  if (me.status === 'blind') {
+    if (l.show !== null && view.pot > view.settings.boot * 25 && luck < 0.2) return { type: 'show', turnId };
+    return { type: 'bet', raise: l.raise !== null && Math.random() < s.brave * 0.3, turnId };
+  }
+
+  const rivals = view.players.filter((x) => x.hasCards && x.status !== 'packed').length - 1;
+  // Needs a better hand against more people and bigger bets; brave bots need less.
+  const bar = 0.3 + rivals * 0.05 + Math.min(0.3, heavy * 1.5) - s.brave * 0.15;
+  const bluff = Math.random() < s.brave * 0.12;
+  if (p < bar && !bluff) return { type: 'pack', turnId };
+  if (l.show !== null && p < 0.93 && luck < 0.3 + heavy * 2) return { type: 'show', turnId };
+  if (l.sideShow !== null && p > 0.4 && p < 0.88 && luck < 0.4) return { type: 'sideShow', turnId };
+  const raise = l.raise !== null && (p > 0.88 ? Math.random() < 0.6 : p > 0.7 ? Math.random() < s.brave * 0.35 : bluff);
+  return { type: 'bet', raise, turnId };
+}
