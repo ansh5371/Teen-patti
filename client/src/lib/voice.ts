@@ -44,7 +44,7 @@ const parts = (line: string, who?: string) => [who ? nameClip(who) : null, line]
 const on = () => { const s = useStore.getState(); return !s.muted && s.dealerVoice; };
 
 /** Milliseconds he'll need, or 0 if he won't be speaking. */
-export const spokenFor = (line: string, who?: string) => (on() && voiceBus() ? parts(line, who).reduce((ms, x) => ms + at[x][2] + 60, 0) : 0);
+export const spokenFor = (line: string, who?: string) => (on() && voiceBus() ? parts(line, who).reduce((ms, x) => ms + at[x][2] + 80, 0) : 0);
 
 /** Fetch his voice early, so the first line isn't late. */
 export function warmUp(): void {
@@ -68,7 +68,7 @@ export async function say(line: string, who?: string): Promise<void> {
       s.connect(bus.out);
       s.start(t);
       playing.push(s);
-      t += b.duration + 0.03;
+      t += b.duration + 0.06; // a comma's worth of pause after a name
     }
   } catch (e) {
     console.warn('Dealer voice not available', e);

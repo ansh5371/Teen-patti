@@ -16,8 +16,7 @@ from kokoro_onnx import Kokoro
 
 ROOT = Path(__file__).resolve().parent.parent / "client/src"
 SR = 24000
-VOICE = {"bm_lewis": 0.8, "hm_omega": 0.2}  # a deep voice, with a touch of Indian accent
-DEEPER = 0.93  # play back this much slower: lower pitch AND a bigger chest. Speech is sped up to match
+VOICE = {"am_onyx": 0.45, "am_michael": 0.40, "hm_omega": 0.15}  # deep and smooth, with a touch of Indian accent
 
 
 def load(model, voices):
@@ -26,34 +25,39 @@ def load(model, voices):
 
 
 def polish(a):
-    """Trim, add chest and a little presence, even out the level."""
-    a = sg.resample_poly(a.astype(np.float64), 100, round(100 * DEEPER))
-    env = np.abs(sg.hilbert(a)); env = sg.filtfilt(np.ones(240) / 240, 1, env)
+    """
+    Trim, a little warmth, gentle levelling, and nothing else. Heavier treatment (pitch
+    shifting, saturation, presence boost) measurably hurt how natural he sounds.
+    """
+    a = a.astype(np.float64)
+    env = sg.filtfilt(np.ones(240) / 240, 1, np.abs(a))
     on = np.where(env > env.max() * 0.02)[0]
-    a = a[max(0, on[0] - 240): on[-1] + 1200]
-    a = sg.sosfiltfilt(sg.butter(2, 55, "hp", fs=SR, output="sos"), a)
-    a = a + 0.35 * sg.sosfilt(sg.butter(1, [80, 190], "bp", fs=SR, output="sos"), a)
-    a = a + 0.18 * sg.sosfilt(sg.butter(1, [2500, 5500], "bp", fs=SR, output="sos"), a)
-    level = np.sqrt(sg.filtfilt(np.ones(2400) / 2400, 1, a**2, padlen=min(len(a) - 1, 7200)).clip(1e-9))
-    a = a * (0.12 / np.maximum(level, 0.03)) ** 0.45
-    a = np.tanh(a / np.sqrt((a**2).mean()) * 0.13 * 1.3) / 1.3
-    fade = np.linspace(0, 1, 120); a[:120] *= fade; a[-600:] *= np.linspace(1, 0, 600)
+    a = a[max(0, on[0] - 360): on[-1] + 1800].copy()
+    a += 0.10 * sg.sosfilt(sg.butter(1, [90, 200], "bp", fs=SR, output="sos"), a)
+    rms = np.sqrt((a**2).mean())
+    level = np.sqrt(np.maximum(sg.filtfilt(np.ones(4800) / 4800, 1, a**2, padlen=min(len(a) - 1, 14000)), 1e-8))
+    a *= (rms / np.maximum(level, 0.35 * rms)) ** 0.2
+    a *= 0.085 / np.sqrt((a**2).mean())
+    a *= min(1, 0.92 / np.abs(a).max())
+    a[:120] *= np.linspace(0, 1, 120)
+    a[-900:] *= np.linspace(1, 0, 900) ** 2
     return a
 
 
 def mp3(a):
-    return subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-", "-b:a", "48k", "-f", "mp3", "-"],
+    return subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-", "-b:a", "64k", "-f", "mp3", "-"],
                           input=a.astype(np.float32).tobytes(), capture_output=True, check=True).stdout
 
 
 def clips(k, style):
     for group, lines in json.loads((ROOT / "lib/munim-lines.json").read_text()).items():
         for i, l in enumerate(lines):
-            a, _ = k.create(l["v"], voice=style, speed=0.98 / DEEPER, lang="en-gb")
+            a, _ = k.create(l["v"], voice=style, speed=0.92, lang="en-us")
             yield f"{group}-{i}", l["v"], polish(a)
     for row in (Path(__file__).parent / "names.tsv").read_text().splitlines():
         spellings, hindi = row.split("\t")
-        a, _ = k.create(hindi + "!", voice=style, speed=0.95 / DEEPER, lang="hi")
+        # Slowed down, a name that starts with a vowel picks up a stray "l" (Ansh became "lunch").
+        a, _ = k.create(hindi + "!", voice=style, speed=1.0 if hindi[0] in "अआइईउऊएऐओऔ" else 0.9, lang="hi")
         for j, s in enumerate(spellings.split()):
             yield f"name:{s}", None, polish(a) if j == 0 else None  # None: same clip as the last
 

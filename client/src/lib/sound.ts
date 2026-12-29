@@ -53,7 +53,7 @@ function build(c: BaseAudioContext): void {
   soft.connect(glue).connect(master).connect(c.destination);
   dry = soft;
   speech = c.createGain();
-  speech.gain.value = 1.5;
+  speech.gain.value = 2.0;
   speech.connect(glue);
   // Recorded close to the mic, so take some glare off the very top.
   const shelf = c.createBiquadFilter();
