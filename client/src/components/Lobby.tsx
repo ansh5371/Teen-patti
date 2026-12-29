@@ -27,7 +27,7 @@ export async function invite(code: string): Promise<void> {
 }
 
 const STEPS = {
-  boot: [5, 10, 20, 50, 100, 200, 500],
+  boot: [1, 2, 5, 10, 20, 50, 100, 200, 500],
   stackX: [50, 100, 200, 500, 1000],
   maxBetX: [16, 32, 64, 128, 256],
   potLimitX: [100, 200, 300, 500, 1000],
