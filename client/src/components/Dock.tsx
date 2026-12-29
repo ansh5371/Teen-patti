@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 import type { Action, PlayerView, RoomView } from '../../../server/src/protocol';
 import { fmt, useCountdown, useMedia } from '../lib/hooks';
+import type { Pt } from '../lib/layout';
 import { NO_CLOCK } from '../lib/mode';
 import { act } from '../lib/net';
 import { useStore } from '../lib/store';
@@ -16,7 +17,9 @@ const HOLD_MS = 450;
  * nothing, because looking doubles the price of every bet and can't be undone.
  * Once seen, a tap turns them face down again to hide them from your neighbour.
  */
-function MyCards({ me, view, order, dealtCount, won }: { me: PlayerView; view: RoomView; order: number; dealtCount: number; won: boolean }) {
+function MyCards({ me, view, order, dealtCount, won, throwFrom }: {
+  me: PlayerView; view: RoomView; order: number; dealtCount: number; won: boolean; throwFrom: Pt;
+}) {
   const live = useStore((s) => s.dealtHand === view.handNo);
   const [hidden, setHidden] = useState(false);
   const [holding, setHolding] = useState(false);
@@ -42,8 +45,8 @@ function MyCards({ me, view, order, dealtCount, won }: { me: PlayerView; view: R
       onClick={() => { if (!justPeeked.current && me.cards && view.phase === 'hand') setHidden((h) => !h); }}>
       {[0, 1, 2].map((i) => (
         <motion.div key={`${view.handNo}-${i}`} style={{ marginInline: 'calc(var(--card-w) * -0.11)', zIndex: i }}
-          initial={live ? { y: -320, rotate: 160, scale: 0.45, opacity: 0 } : false}
-          animate={{ y: holding ? -6 : Math.abs(i - 1) * 7, rotate: (i - 1) * 8, scale: 1, opacity: 1 }}
+          initial={live ? { ...throwFrom, rotate: 160, scale: 0.45, opacity: 0 } : false}
+          animate={{ x: 0, y: holding ? -6 : Math.abs(i - 1) * 7, rotate: (i - 1) * 8, scale: 1, opacity: 1 }}
           transition={live && view.turn?.turnId === 1 && !holding && !me.cards
             ? { delay: dealDelay(order, i, dealtCount), type: 'spring', stiffness: 170, damping: 22, opacity: { delay: dealDelay(order, i, dealtCount), duration: 0.05 } }
             : { type: 'spring', stiffness: 300, damping: 24 }}>
@@ -161,7 +164,9 @@ function Actions({ view, me, busy, go }: { view: RoomView; me: PlayerView; busy:
   );
 }
 
-export function Dock({ view, me, chips, order, dealtCount, won }: {
+export function Dock({ view, me, chips, order, dealtCount, won, throwFrom }: {
+  /** Offset from this hand to the dealer */
+  throwFrom: Pt;
   view: RoomView; me: PlayerView; chips: number; order: number; dealtCount: number; won: boolean;
 }) {
   const [busy, setBusy] = useState(false);
@@ -197,7 +202,7 @@ export function Dock({ view, me, chips, order, dealtCount, won }: {
             <div className="absolute top-6 left-8"><Reaction r={reaction} /></div>
           </div>
         )}
-        <div className="col-start-2">{me.hasCards && <MyCards me={me} view={view} order={order} dealtCount={dealtCount} won={won} />}</div>
+        <div className="col-start-2">{me.hasCards && <MyCards me={me} view={view} order={order} dealtCount={dealtCount} won={won} throwFrom={throwFrom} />}</div>
         {seatedMe && (
           <div className="flex min-w-0 flex-col items-center gap-1 justify-self-stretch pb-2.5 text-center sm:items-start sm:pb-4 sm:pl-7 sm:text-left short:hidden">
             {timed && (

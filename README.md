@@ -76,6 +76,10 @@ Hands, best first: trail, pure sequence, sequence, colour, pair, high card. A-K-
 
 Pick a number under *Or play with the computer* for an instant game, or let the host add them to any table from the lobby or the table menu. They live in `server/src/bots.ts` and decide from the same view a remote player is sent, so they can't see hidden cards. If a friend joins a full table, a computer player gives up its seat. They stop when no people are connected.
 
+## The dealer
+
+Munim ji deals, calls the game, congratulates winners and teases anyone who goes broke. His lines are all in `client/src/lib/lines.ts`; add your own. He's scripted, not a chatbot. His voice comes from each player's own device (`client/src/lib/voice.ts` looks for a male one and lowers the pitch), and can be switched off under Sound.
+
 ## Leaderboard
 
 The trophy icon shows everyone's net result, win rate, top-ups, biggest pot and streak, plus the last 20 hands. *Copy scoreboard* gives you plain text for the group chat. Net is chips minus everything a player was given, so topping up never improves a score. The host can top up a player from the table menu once they're out of the hand, or reset all chips and scores in the lobby.

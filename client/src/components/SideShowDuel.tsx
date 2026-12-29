@@ -1,114 +1,11 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { useEffect, useRef, useState } from 'react';
-import type { GameEvent, RoomView } from '../../../server/src/protocol';
-import { fmt } from '../lib/hooks';
+import { useEffect, useState } from 'react';
+import type { RoomView } from '../../../server/src/protocol';
 import type { TableLayout } from '../lib/layout';
 import { onGameEvents } from '../lib/net';
-import { nextId, useStore } from '../lib/store';
+import { useStore } from '../lib/store';
 import { Avatar } from './ornaments';
 import { CardBack } from './PlayingCard';
-
-// ───────────────────────── the commentator ─────────────────────────
-
-interface Line { id: number; text: string; loud: boolean }
-const pick = (list: string[]) => list[Math.floor(Math.random() * list.length)];
-
-/** Turns what just happened into something a friend at the table might say. */
-function describe(e: GameEvent, view: RoomView): Omit<Line, 'id'> | null {
-  const find = (id: string) => view.players.find((p) => p.id === id);
-  if (e.type === 'deal') return { text: `New hand. Boot is ${fmt(view.settings.boot)}`, loud: false };
-  if (e.type === 'sideshowReveal' || e.type === 'result') return null; // both have their own display
-  const id = e.type === 'sideshow' ? e.from : e.playerId;
-  const me = id === view.youId;
-  const name = me ? 'You' : find(id)?.name;
-  if (!name) return null;
-  /** "Priya raises" / "You raise" */
-  const v = (they: string, you: string) => `${name} ${me ? you : they}`;
-
-  switch (e.type) {
-    case 'seen':
-      return { text: v('looks at the cards', 'look at your cards'), loud: false };
-    case 'pack': {
-      if (view.phase !== 'hand') return null;
-      const left = view.players.filter((p) => p.hasCards && p.status !== 'packed');
-      const gone = e.auto ? v('ran out of time and packs', 'ran out of time and pack') : v('packs', 'pack');
-      if (left.length === 2) {
-        const [a, b] = left.map((p) => (p.id === view.youId ? 'you' : p.name));
-        return { text: `${gone}. Down to ${a} and ${b}!`, loud: true };
-      }
-      return { text: gone, loud: false };
-    }
-    case 'bet': {
-      const n = fmt(e.amount);
-      if (e.kind === 'boot' || e.kind === 'sideshow') return null;
-      if (e.kind === 'allin') return { text: v(`is all in with ${n}!`, `are all in with ${n}!`), loud: true };
-      if (e.kind === 'show') return { text: v('calls for a show!', 'call for a show!'), loud: true };
-      const nearLimit = view.pot >= view.settings.boot * view.settings.potLimitX * 0.6;
-      if (e.raise) {
-        const line = e.kind === 'blind'
-          ? pick([v(`raises blind to ${n}!`, `raise blind to ${n}!`), v(`doubles it without looking! ${n}`, `double it without looking! ${n}`)])
-          : pick([v(`raises to ${n}!`, `raise to ${n}!`), v(`turns up the heat with ${n}!`, `turn up the heat with ${n}!`), v(`pushes it to ${n}!`, `push it to ${n}!`)]);
-        return { text: nearLimit ? `${line} The pot limit is close` : line, loud: true };
-      }
-      return { text: e.kind === 'blind' ? v(`stays blind for ${n}`, `stay blind for ${n}`) : v(`plays chaal, ${n}`, `play chaal, ${n}`), loud: false };
-    }
-    case 'sideshow':
-      return null; // told by the face-off below
-  }
-}
-
-export function Commentary({ lay }: { lay: TableLayout }) {
-  const [line, setLine] = useState<Line | null>(null);
-  const queue = useRef<Line[]>([]);
-  const timer = useRef(0);
-
-  useEffect(() => {
-    const next = () => {
-      const l = queue.current.shift() ?? null;
-      setLine(l);
-      // Hurry along when more is waiting, so the commentary never trails the game.
-      timer.current = l ? window.setTimeout(next, (l.loud ? 2300 : 1600) * (queue.current.length ? 0.5 : 1)) : 0;
-    };
-    const off = onGameEvents((events, view) => {
-      if (events.some((e) => e.type === 'sideshow')) {
-        // The face-off takes over and tells this part itself.
-        clearTimeout(timer.current);
-        timer.current = 0;
-        queue.current = [];
-        return setLine(null);
-      }
-      for (const e of events) {
-        const l = describe(e, view);
-        if (l) queue.current.push({ ...l, id: nextId() });
-      }
-      if (queue.current.length > 3) queue.current = queue.current.filter((l, i, a) => l.loud || i === a.length - 1).slice(-3);
-      if (!timer.current && queue.current.length) next();
-    });
-    return () => { off(); clearTimeout(timer.current); timer.current = 0; };
-  }, []);
-
-  // Between the pot and your cards; on a phone lying sideways, up in the header.
-  const y = lay.squat ? -28 : (lay.pot.y + (lay.compact ? 52 : 82) + lay.h - (lay.compact ? 40 : 68)) / 2;
-  return (
-    <div className="pointer-events-none absolute z-[14] flex justify-center" style={{ left: 0, right: 0, top: y }} role="status" aria-live="polite">
-      <AnimatePresence mode="wait">
-        {line && (
-          <motion.div key={line.id} className="-translate-y-1/2"
-            initial={{ opacity: 0, scale: line.loud ? 0.4 : 0.9, y: 14 }}
-            animate={{ opacity: 1, scale: line.loud ? [0.4, 1.14, 1] : 1, y: 0 }}
-            exit={{ opacity: 0, y: -12, transition: { duration: 0.14 } }}
-            transition={{ duration: line.loud ? 0.42 : 0.2 }}>
-            <div className={`rounded-xl text-center leading-tight text-balance ${lay.compact ? 'max-w-40' : 'max-w-md'} ${line.loud
-              ? `bg-gradient-to-b from-[#fbe7ae] to-[#dba63f] font-bold text-[#35200a] shadow-[0_0_30px_6px_rgb(246_205_110/.5)] ${lay.compact ? 'px-3 py-1.5 text-[15px]' : 'px-6 py-2 text-2xl'}`
-              : `bg-ink/80 text-ivory ring-1 ring-gold/40 ${lay.compact ? 'px-2.5 py-1 text-sm' : 'px-4 py-1 text-lg'}`}`}>
-              {line.text}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
-}
 
 // ───────────────────────── the side show ─────────────────────────
 

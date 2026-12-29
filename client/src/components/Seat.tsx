@@ -50,16 +50,16 @@ export function StatusBadge({ p }: { p: PlayerView }) {
 /** When card `i` of the person `order` places after the dealer leaves the deck. */
 export const dealDelay = (order: number, i: number, n: number) => 0.45 + (i * n + order) * DEAL_GAP;
 
-export function Seat({ p, view, at, from, order, dealtCount, compact, chips, won, isDealer }: {
+export function Seat({ p, view, at, from, order, dealtCount, compact, chips, won, isDealer, centre }: {
   p: PlayerView; view: RoomView; at: Pt; from: Pt; order: number; dealtCount: number;
-  compact: boolean; chips: number; won: boolean; isDealer: boolean;
+  compact: boolean; chips: number; won: boolean; isDealer: boolean; centre: number;
 }) {
   const live = useStore((s) => s.dealtHand === view.handNo);
   const reaction = useStore((s) => s.reactions.filter((r) => r.playerId === p.id).at(-1));
   const size = compact ? 50 : 70;
   const revealed = !!p.cards;
   // Cards sit on the table side of the player, so they never leave the screen.
-  const side = Math.abs(at.x - from.x) < 30 ? 1 : at.x < from.x ? 1 : -1;
+  const side = Math.abs(at.x - centre) < 30 ? 1 : at.x < centre ? 1 : -1;
   const cw = revealed ? (compact ? 36 : 58) : compact ? 25 : 36;
   const step = revealed ? cw * 0.68 : cw * 0.5;
   const cardX = side * (size / 2 + (revealed ? cw * 0.42 : cw * 0.3));

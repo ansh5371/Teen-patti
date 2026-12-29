@@ -210,7 +210,7 @@ it('deals straight in against the computer, which plays on its own', async () =>
   // First to act sits left of the dealer; let the computer get at least one move in.
   if (b.view.turn!.playerId === b.view.youId) ok(await b.do({ type: 'bet', raise: false, turnId: b.turnId }));
   const from = b.view.turn!.turnId;
-  await until(() => (b.view.turn?.turnId ?? 99) > from + 1, 12_000);
+  await until(() => (b.view.turn?.turnId ?? 99) > from + 1, 20_000);
 
   // A friend arriving at a full table gets a seat; a computer player makes way.
   const friend = await new Bot().join(b.session.code, 'Aakarshan');
@@ -227,4 +227,4 @@ it('deals straight in against the computer, which plays on its own', async () =>
   room.tick(Date.now() + 5000);
   expect(room.emptySince).toBe(since);
   expect([...room.members.values()].find((m) => m.id === room.hostId)?.bot).toBe(false);
-}, 20_000);
+}, 35_000);

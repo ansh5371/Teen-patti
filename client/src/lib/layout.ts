@@ -8,6 +8,8 @@ export interface TableLayout {
   table: { x: number; y: number; w: number; h: number };
   pot: Pt;
   me: Pt;
+  /** Where the dealer sits, and where cards are thrown from */
+  dealer: Pt & { size: number };
   seats: Pt[];
   compact: boolean;
   /** A phone on its side: very wide, very short */
@@ -53,9 +55,19 @@ export function layoutTable(w: number, h: number, opponents: number): TableLayou
     x: Math.min(w - pod.x, Math.max(pod.x, table.x + (squat && fy < 0.2 ? 0.5 + (fx - 0.5) * 0.82 : fx) * table.w)),
     y: Math.min(h - pod.bottom, Math.max(pod.top, table.y + fy * table.h)),
   }));
+  let potY = squat ? h - 62 : table.y + table.h * (wide ? 0.5 : opponents === 5 ? 0.485 : opponents % 2 ? 0.54 : 0.42);
+  // The dealer stands behind the pot when there's a clear stretch of felt there.
+  // Otherwise he takes the empty top-left corner.
+  const ceiling = opponents % 2 || opponents > 5 ? 172 : table.y + 26;
+  if (!compact) potY += 22;
+  const gap = potY - 78 - ceiling;
+  const size = Math.min(132, gap - 8);
+  const dealer = !compact && size >= 84
+    ? { x: w / 2, y: ceiling + gap / 2, size }
+    : { x: compact ? 38 : 50, y: compact ? 36 : 44, size: compact ? 64 : 80 };
   return {
-    w, h, table, seats, compact, squat,
-    pot: { x: w / 2, y: squat ? h - 62 : table.y + table.h * (wide ? 0.5 : opponents === 5 ? 0.485 : opponents % 2 ? 0.54 : 0.42) },
+    w, h, table, seats, compact, squat, dealer,
+    pot: { x: w / 2, y: potY },
     me: { x: w / 2, y: h + 30 },
   };
 }

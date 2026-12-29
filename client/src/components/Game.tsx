@@ -7,7 +7,8 @@ import { sound, toggleMute } from '../lib/sound';
 import { setChatPanel, useStore } from '../lib/store';
 import { ChatDrawer, ChatPanel } from './Chat';
 import { ChipStacks, Count } from './Chips';
-import { Commentary, SideShowDuel } from './Commentary';
+import { Dealer } from './Dealer';
+import { SideShowDuel } from './SideShowDuel';
 import { Dock } from './Dock';
 import { ChipFlights, Confetti } from './Fx';
 import { useSolo } from '../lib/mode';
@@ -15,7 +16,7 @@ import { Handover } from './Handover';
 import { invite } from './Lobby';
 import { LeaderboardSheet } from './Leaderboard';
 import { TableFelt } from './ornaments';
-import { CardBack, PlayingCard } from './PlayingCard';
+import { PlayingCard } from './PlayingCard';
 import { Seat } from './Seat';
 import { MenuSheet, RulesSheet, SoundSheet } from './Sheets';
 import { Icon, IconButton, ICONS } from './ui';
@@ -29,7 +30,6 @@ export function Game({ view }: { view: RoomView }) {
   const muted = useStore((s) => s.muted);
   const unread = useStore((s) => s.unread);
   const chatPanel = useStore((s) => s.chatPanel);
-  const dealtHand = useStore((s) => s.dealtHand);
   const [sheet, setSheet] = useState<'rules' | 'menu' | 'board' | 'sound' | null>(null);
 
   // Desktop shortcuts. Moves click the matching on-screen button, so a key can
@@ -96,14 +96,6 @@ export function Game({ view }: { view: RoomView }) {
   const inHand = view.players.filter((p) => p.hasCards).sort((a, b) => a.seat! - b.seat!);
   const d = inHand.findIndex((p) => p.id === view.dealerId);
   const orderOf = (id: string) => (inHand.findIndex((p) => p.id === id) - d - 1 + inHand.length) % (inHand.length || 1);
-  const dealing = dealtHand === view.handNo && view.phase === 'hand' && view.turn?.turnId === 1;
-  const [deck, setDeck] = useState(false);
-  useEffect(() => {
-    if (!dealing) return setDeck(false);
-    setDeck(true);
-    const t = setTimeout(() => setDeck(false), 500 + inHand.length * 3 * 90 + 200);
-    return () => clearTimeout(t);
-  }, [dealing, view.handNo]);
 
   return (
     <div className="room flex h-full overflow-hidden" style={{ paddingTop: 'var(--safe-t)' }}>
@@ -152,18 +144,8 @@ export function Game({ view }: { view: RoomView }) {
               </div>
 
               <AnimatePresence>
-                {deck && (
-                  <motion.div className="absolute z-[11]" style={{ left: lay.pot.x - 25, top: lay.pot.y - 35 }} initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.6 }}>
-                    {[0, 1, 2, 3].map((i) => (
-                      <div key={i} className="absolute w-[50px] overflow-hidden rounded-[4px] shadow-md" style={{ top: -i * 2, left: -i }}><CardBack /></div>
-                    ))}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-
-              <AnimatePresence>
                 {opponents.map((p, i) => (
-                  <Seat key={p.id} p={p} view={view} at={lay.seats[i]} from={lay.pot} order={orderOf(p.id)} dealtCount={inHand.length}
+                  <Seat key={p.id} p={p} view={view} at={lay.seats[i]} from={lay.dealer} centre={lay.w / 2} order={orderOf(p.id)} dealtCount={inHand.length}
                     compact={lay.compact} chips={chipsOf(p.id, p.chips)} won={settled && winOf(p.id) > 0} isDealer={view.dealerId === p.id} />
                 ))}
               </AnimatePresence>
@@ -171,7 +153,7 @@ export function Game({ view }: { view: RoomView }) {
 
               <ChipFlights where={where} pot={lay.pot} award={award} size={lay.compact ? 24 : 34} />
               <Confetti at={burst} />
-              <Commentary lay={lay} />
+              <Dealer lay={lay} />
               <SideShowDuel view={view} lay={lay} where={where} />
               <SideShowReveal />
 
@@ -186,7 +168,7 @@ export function Game({ view }: { view: RoomView }) {
           )}
         </div>
 
-        <Dock key={me.id} view={view} me={me} chips={chipsOf(me.id, me.chips)} order={orderOf(me.id)} dealtCount={inHand.length} won={settled && winOf(me.id) > 0} />
+        <Dock key={me.id} throwFrom={{ x: lay.dealer.x - lay.w / 2, y: lay.dealer.y - lay.h - 40 }} view={view} me={me} chips={chipsOf(me.id, me.chips)} order={orderOf(me.id)} dealtCount={inHand.length} won={settled && winOf(me.id) > 0} />
       </main>
 
       {desktop ? chatPanel && <ChatPanel /> : <ChatDrawer />}

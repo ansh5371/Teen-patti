@@ -1,5 +1,6 @@
 import type { GameEvent, RoomView } from '../../../server/src/protocol';
 import { disk, useStore, type SoundStyle } from './store';
+import { hush, primeVoice, say } from './voice';
 
 /**
  * Chips and cards are real recordings (Kenney's Casino Audio, CC0). The turn
@@ -31,6 +32,7 @@ let hiss: AudioBuffer;
 const strings = new Map<number, AudioBuffer>();
 
 export function unlock(): void {
+  primeVoice();
   if (!ctx) {
     ctx = new AudioContext();
     build(ctx);
@@ -236,12 +238,19 @@ export const sound = {
 export function toggleMute(): void {
   const muted = !useStore.getState().muted;
   useStore.setState({ muted });
+  if (muted) hush();
   disk.set('muted', muted);
 }
 export function setSound(p: { soundStyle?: SoundStyle; volume?: number }): void {
   useStore.setState(p);
   for (const [k, v] of Object.entries(p)) disk.set(k, v);
   if (ctx) master.gain.value = useStore.getState().volume;
+}
+export function setDealerVoice(dealerVoice: boolean): void {
+  useStore.setState({ dealerVoice });
+  disk.set('dealerVoice', dealerVoice);
+  hush();
+  if (dealerVoice) say('Good evening. I run this table.');
 }
 /** A little of everything, so a style can be judged from the settings. */
 export function previewSound(): void {

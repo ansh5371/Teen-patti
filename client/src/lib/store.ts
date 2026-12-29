@@ -33,6 +33,8 @@ interface State {
   hostBlocked: boolean;
   soundStyle: SoundStyle;
   volume: number;
+  /** The dealer speaks aloud */
+  dealerVoice: boolean;
   /** Hand whose deal we watched live. After a reconnect cards just appear instead. */
   dealtHand: number;
   sideReveal: SideReveal | null;
@@ -78,6 +80,7 @@ export const useStore = create<State>(() => ({
   hostBlocked: false,
   soundStyle: disk.get<SoundStyle>('soundStyle', 'casino'),
   volume: disk.get('volume', 0.6),
+  dealerVoice: disk.get('dealerVoice', true),
   dealtHand: 0,
   sideReveal: null,
   reactions: [],

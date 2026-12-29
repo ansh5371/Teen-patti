@@ -1,10 +1,11 @@
 import type { Card, RoomView } from '../../../server/src/protocol';
 import { useMemo, useState } from 'react';
 import { PAGE, usePass, useSolo } from '../lib/mode';
-import { previewSound, setSound, toggleMute } from '../lib/sound';
+import { previewSound, setDealerVoice, setSound, toggleMute } from '../lib/sound';
 import { act, leaveRoom } from '../lib/net';
 import { setCards, useStore, type SoundStyle } from '../lib/store';
 import { fmt } from '../lib/hooks';
+import { canSpeak } from '../lib/voice';
 import { PlayingCard } from './PlayingCard';
 import { Sheet } from './ui';
 
@@ -122,7 +123,7 @@ const STYLES: { id: SoundStyle; name: string; what: string }[] = [
   { id: 'royal', name: 'Sitar and tabla', what: 'Real chips and cards, with plucked strings and drums' },
 ];
 export function SoundSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { muted, soundStyle, volume } = useStore();
+  const { muted, soundStyle, volume, dealerVoice } = useStore();
   return (
     <Sheet open={open} onClose={onClose} title="Sound">
       <div className="flex flex-col gap-2.5" role="radiogroup" aria-label="Sound style">
@@ -135,6 +136,12 @@ export function SoundSheet({ open, onClose }: { open: boolean; onClose: () => vo
         ))}
         <button type="button" className={`btn w-full ${muted ? 'btn-gold' : 'btn-quiet'}`} aria-pressed={muted} onClick={toggleMute}>{muted ? 'Sound is off. Turn on' : 'Turn sound off'}</button>
       </div>
+      {canSpeak && (
+        <button type="button" role="switch" aria-checked={dealerVoice && !muted} className={`btn mt-5 w-full ${dealerVoice && !muted ? 'btn-gold' : 'btn-quiet'}`}
+          onClick={() => { if (muted) toggleMute(); setDealerVoice(muted || !dealerVoice); }}>
+          {dealerVoice && !muted ? "Dealer's voice is on" : "Turn on the dealer's voice"}
+        </button>
+      )}
       <label className="mt-5 block text-mist" htmlFor="volume">Volume</label>
       <input id="volume" type="range" min="0.1" max="1" step="0.05" value={volume} className="h-12 w-full accent-gold"
         onChange={(e) => setSound({ volume: Number(e.target.value) })} onPointerUp={previewSound} />
