@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 import { REACTIONS } from '../lib/reactions';
-import { SOLO } from '../lib/mode';
+import { useSolo } from '../lib/mode';
 import { sendChat, sendReaction } from '../lib/net';
 import { setChatPanel, useStore } from '../lib/store';
 import { Avatar } from './ornaments';
@@ -30,6 +30,7 @@ function Messages() {
 }
 
 function Composer() {
+  const solo = useSolo();
   const [text, setText] = useState('');
   return (
     <div className="border-t border-gold/25 p-3">
@@ -39,7 +40,7 @@ function Composer() {
             className="h-12 cursor-pointer rounded-xl text-2xl transition-transform hover:bg-gilt/10 active:scale-75">{e}</button>
         ))}
       </div>
-      {!SOLO && <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim()) sendChat(text); setText(''); }}>
+      {!solo && <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim()) sendChat(text); setText(''); }}>
         <input id="chat-input" className="field" aria-label="Message" placeholder="Message the table" maxLength={200} value={text} onChange={(e) => setText(e.target.value)} />
         <button className="btn btn-gold w-12 flex-none px-0" aria-label="Send"><Icon d={ICONS.send} /></button>
       </form>}

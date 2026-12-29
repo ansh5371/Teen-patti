@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import type { ChatMessage, GameEvent, RoomView } from '../../../server/src/protocol';
 
 export interface Profile { name: string; avatar: number }
+export type SoundStyle = 'casino' | 'royal';
+export interface OpenTable { code: string; host: string; seats: number }
 export type SideReveal = Extract<GameEvent, { type: 'sideshowReveal' }>;
 
 interface State {
@@ -20,6 +22,13 @@ interface State {
   muted: boolean;
   /** Computer players in the solo build */
   rivals: number;
+  vsComputer: boolean;
+  /** One-page build: can we reach other people through this page? */
+  online: 'checking' | 'ready' | 'off';
+  tables: OpenTable[];
+  hostBlocked: boolean;
+  soundStyle: SoundStyle;
+  volume: number;
   /** Hand whose deal we watched live. After a reconnect cards just appear instead. */
   dealtHand: number;
   sideReveal: SideReveal | null;
@@ -57,6 +66,12 @@ export const useStore = create<State>(() => ({
   profile: disk.get<Profile>('profile', { name: '', avatar: Math.floor(Math.random() * 8) }),
   muted: disk.get('muted', false),
   rivals: disk.get('rivals', 3),
+  vsComputer: false,
+  online: 'checking',
+  tables: [],
+  hostBlocked: false,
+  soundStyle: disk.get<SoundStyle>('soundStyle', 'casino'),
+  volume: disk.get('volume', 0.6),
   dealtHand: 0,
   sideReveal: null,
   reactions: [],

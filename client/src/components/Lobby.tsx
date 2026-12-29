@@ -2,15 +2,17 @@ import { motion } from 'framer-motion';
 import { useState } from 'react';
 import type { RoomView, Settings } from '../../../server/src/protocol';
 import { fmt } from '../lib/hooks';
-import { SOLO } from '../lib/mode';
+import { PAGE, PAGE_URL, useSolo } from '../lib/mode';
 import { act, leaveRoom } from '../lib/net';
 import { toast, useStore } from '../lib/store';
 import { ChatDrawer } from './Chat';
 import { Avatar, Divider } from './ornaments';
 import { LeaderboardSheet } from './Leaderboard';
+import { addBot } from '../lib/bots';
+import { RulesSheet } from './Sheets';
 import { copyText, Icon, ICONS } from './ui';
 
-export const inviteLink = (code: string) => `${location.origin}/r/${code}`;
+export const inviteLink = (code: string) => (PAGE ? `${PAGE_URL}#${code}` : `${location.origin}/r/${code}`);
 export async function invite(code: string): Promise<void> {
   const url = inviteLink(code);
   if (navigator.share && matchMedia('(pointer: coarse)').matches) {
@@ -67,6 +69,9 @@ function Toggle({ label, hint, k, s, editable }: {
 }
 
 export function Lobby({ view }: { view: RoomView }) {
+  const solo = useSolo();
+  const [rules, setRules] = useState(false);
+  const blocked = useStore((x) => x.hostBlocked);
   const me = view.players.find((p) => p.id === view.youId)!;
   const seated = view.players.filter((p) => p.seat !== null);
   const watching = view.players.filter((p) => p.seat === null);
@@ -82,14 +87,20 @@ export function Lobby({ view }: { view: RoomView }) {
       <div className="scroll-thin flex-1 overflow-y-auto px-4">
         <div className="mx-auto max-w-4xl py-4 lg:py-10">
           <header className="text-center">
-            {SOLO ? <h1 className="font-display text-5xl text-gilt">Your table</h1> : <>
+            {solo ? <h1 className="font-display text-5xl text-gilt">Your table</h1> : <>
             <p className="text-lg text-mist">Your table code</p>
             <button type="button" onClick={async () => toast((await copyText(view.code)) ? 'Code copied' : view.code)} aria-label={`Copy code ${view.code}`}
               className="font-display min-h-12 cursor-pointer text-[clamp(46px,13vw,84px)] leading-none tracking-[0.12em] text-gilt" style={{ textShadow: '0 2px 0 #8f5d18' }}>
               {view.code}
             </button></>}
             <Divider className="mx-auto mt-3 w-56" />
-            {!SOLO && <button type="button" className="btn btn-onyx mt-3" onClick={() => invite(view.code)}><Icon d={ICONS.share} />Invite friends</button>}
+            {!solo && <button type="button" className="btn btn-onyx mt-3" onClick={() => invite(view.code)}><Icon d={ICONS.share} />Invite friends</button>}
+            <button type="button" className="btn btn-quiet mt-3 ml-2" onClick={() => setRules(true)}><Icon d={ICONS.help} />Rules</button>
+            {PAGE && !solo && me.isHost && (
+              <p className="mx-auto mt-3 max-w-lg text-mist">
+                {blocked ? 'Your access to this page is view-only, so you can’t host. Ask its owner to open the table.' : 'Friends who can open this page see your table in their list. Keep this page open: the game runs here, and closing it ends the table.'}
+              </p>
+            )}
             {view.board.some((r) => r.played) && <button type="button" className="btn btn-quiet mt-3 ml-2" onClick={() => setBoard(true)}><Icon d={ICONS.trophy} />Leaderboard</button>}
           </header>
 
@@ -113,13 +124,14 @@ export function Lobby({ view }: { view: RoomView }) {
                   </motion.li>
                 ))}
               </ul>
-              {!SOLO && seated.length < 6 && <p className="mt-1 text-mist">{6 - seated.length} open {seated.length === 5 ? 'seat' : 'seats'}. Friends can also join mid-game.</p>}
+              {!solo && seated.length < 6 && <p className="mt-1 text-mist">{6 - seated.length} open {seated.length === 5 ? 'seat' : 'seats'}. Friends can also join mid-game.</p>}
               {watching.length > 0 && <p className="mt-2 text-mist">Watching: {watching.map((p) => p.name).join(', ')}</p>}
               <div className="mt-3 flex flex-wrap gap-2">
                 {me.seat === null
                   ? seated.length < 6 && <button type="button" className="btn btn-onyx" onClick={() => act({ type: 'takeSeat' })}>Take a seat</button>
-                  : !SOLO && <button type="button" className="btn btn-quiet" onClick={() => act({ type: 'standUp' })}>Just watch</button>}
-                <button type="button" className="btn btn-quiet" onClick={leaveRoom}>Leave</button>
+                  : !solo && !(PAGE && me.isHost) && <button type="button" className="btn btn-quiet" onClick={() => act({ type: 'standUp' })}>Just watch</button>}
+                {PAGE && !solo && me.isHost && seated.length < 6 && <button type="button" className="btn btn-quiet" onClick={addBot}>Add computer player</button>}
+                <button type="button" className="btn btn-quiet" onClick={leaveRoom}>{PAGE && me.isHost ? 'Close table' : 'Leave'}</button>
               </div>
             </section>
 
@@ -159,6 +171,7 @@ export function Lobby({ view }: { view: RoomView }) {
         <p className="mt-2 text-center text-sm text-mist">Virtual chips only, for fun.</p>
       </footer>
       <ChatDrawer />
+      <RulesSheet open={rules} onClose={() => setRules(false)} view={view} />
       <LeaderboardSheet open={board} onClose={() => setBoard(false)} view={view} />
     </main>
   );

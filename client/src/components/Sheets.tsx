@@ -1,8 +1,9 @@
 import type { Card, RoomView } from '../../../server/src/protocol';
 import { useMemo, useState } from 'react';
-import { SOLO } from '../lib/mode';
+import { PAGE, useSolo } from '../lib/mode';
+import { previewSound, setSound, toggleMute } from '../lib/sound';
 import { act, leaveRoom } from '../lib/net';
-import { setCards, useStore } from '../lib/store';
+import { setCards, useStore, type SoundStyle } from '../lib/store';
 import { fmt } from '../lib/hooks';
 import { PlayingCard } from './PlayingCard';
 import { Sheet } from './ui';
@@ -17,35 +18,128 @@ const HANDS: [string, string, Card[]][] = [
   ['High card', 'None of the above', [c(2, 'H'), c(9, 'C'), c(14, 'S')]],
 ];
 
+type Tab = 'play' | 'hands' | 'online';
+const TABS: [Tab, string][] = [['play', 'How to play'], ['hands', 'Hands'], ['online', 'At this table']];
+
 export function RulesSheet({ open, onClose, view }: { open: boolean; onClose: () => void; view: RoomView }) {
   const s = view.settings;
+  const solo = useSolo();
+  const [tab, setTab] = useState<Tab>('play');
+  const list = 'list-disc space-y-2 pl-5 leading-snug';
+  const h = 'font-display mt-4 mb-1 text-xl text-gilt first:mt-0';
   return (
-    <Sheet open={open} onClose={onClose} title="Hand rankings">
-      <ol>
-        {HANDS.map(([name, what, cards]) => (
-          <li key={name} className="flex items-center justify-between gap-3 border-t border-gold/20 py-2 first:border-0">
-            <div className="leading-tight"><div className="text-lg font-semibold">{name}</div><div className="text-mist">{what}</div></div>
-            <div className="flex gap-1">{cards.map((x, i) => <PlayingCard key={i} card={x} faceUp small width="36px" />)}</div>
-          </li>
+    <Sheet open={open} onClose={onClose} title="Rules">
+      <div className="mb-4 flex gap-1.5" role="tablist">
+        {TABS.map(([k, name]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+            className={`btn flex-1 px-1 text-[15px] ${tab === k ? 'btn-gold' : 'btn-quiet'}`}>{name}</button>
         ))}
-      </ol>
-      <p className="mt-2 text-mist">Best run is A-K-Q, then A-2-3, then K-Q-J. Suits never break ties.</p>
-      <h3 className="font-display mt-5 mb-1 text-xl text-gilt">Betting at this table</h3>
-      <ul className="list-disc space-y-1.5 pl-5 leading-snug">
-        <li>Blind: bet 1× or 2× the stake without looking.</li>
-        <li>Seen: chaal is 2× the stake{s.seenRaise ? ', or raise to 4×' : ''}.</li>
-        <li>Side show: with three or more in, a seen player can ask the seen player before them to compare privately. The weaker hand packs. On a tie, whoever asked packs.</li>
-        <li>Show: with two left, pay one more bet to compare. A seen player can't ask a blind one. A tie splits the pot.</li>
-        {s.maxBlindTurns > 0 && <li>After {s.maxBlindTurns} blind {s.maxBlindTurns === 1 ? 'bet' : 'bets'}, your cards open by themselves.</li>}
-        <li>Biggest bet is {s.boot * s.maxBetX}. When the pot reaches {s.boot * s.potLimitX}, everyone shows.</li>
-        <li>Can't cover the bet? Go all in, and everyone shows.</li>
-      </ul>
+      </div>
+
+      {tab === 'play' && (
+        <div>
+          <h3 className={h}>A hand in short</h3>
+          <ol className="list-decimal space-y-2 pl-5 leading-snug">
+            <li>Everyone pays the boot ({fmt(s.boot)}) and gets three cards, face down.</li>
+            <li>Play goes clockwise, starting after the dealer. On your turn, bet or pack.</li>
+            <li>The last player left takes the pot. If two are left, a show decides it.</li>
+          </ol>
+          <h3 className={h}>Blind or seen</h3>
+          <ul className={list}>
+            <li>Blind: you haven't looked. Bet 1× or 2× the stake.</li>
+            <li>Seen: you've looked. Chaal costs 2× the stake{s.seenRaise ? ', a raise 4×' : ''}. You can't go back to blind.</li>
+            {s.maxBlindTurns > 0 && <li>After {s.maxBlindTurns} blind {s.maxBlindTurns === 1 ? 'bet' : 'bets'}, your cards open by themselves.</li>}
+          </ul>
+          <h3 className={h}>Comparing cards</h3>
+          <ul className={list}>
+            <li>Side show, three or more in: a seen player pays a chaal and asks the seen player before them to compare in private. They can decline. If they accept, the weaker hand packs. On a tie, whoever asked packs.</li>
+            <li>Show, two left: pay one more bet and both hands open. A seen player can't ask a blind one. A tie splits the pot.</li>
+          </ul>
+          <h3 className={h}>Limits</h3>
+          <ul className={list}>
+            <li>The biggest single bet is {fmt(s.boot * s.maxBetX)}, or half of that if you're blind.</li>
+            <li>When the pot reaches {fmt(s.boot * s.potLimitX)}, everyone still in shows.</li>
+            <li>Can't cover the bet? Go all in, and everyone shows.</li>
+          </ul>
+        </div>
+      )}
+
+      {tab === 'hands' && (
+        <>
+          <ol>
+            {HANDS.map(([name, what, cards]) => (
+              <li key={name} className="flex items-center justify-between gap-3 border-t border-gold/20 py-2 first:border-0">
+                <div className="leading-tight"><div className="text-lg font-semibold">{name}</div><div className="text-mist">{what}</div></div>
+                <div className="flex gap-1">{cards.map((x, i) => <PlayingCard key={i} card={x} faceUp small width="36px" />)}</div>
+              </li>
+            ))}
+          </ol>
+          <p className="mt-2 text-mist">Best at the top. The best run is A-K-Q, then A-2-3, then K-Q-J. Suits never break ties.</p>
+        </>
+      )}
+
+      {tab === 'online' && (
+        <div>
+          <h3 className={h}>Taking turns</h3>
+          <ul className={list}>
+            <li>You have {s.turnSeconds} seconds a turn. Run out and you pack.</li>
+            <li>A side show request waits 15 seconds, then counts as declined.</li>
+            <li>Miss two turns in a row and you sit out until you tap "I'm back".</li>
+          </ul>
+          <h3 className={h}>Coming and going</h3>
+          <ul className={list}>
+            {!solo && <li>Up to six play. Join mid-hand and you're dealt in next hand. With six seated, you watch until a seat opens.</li>}
+            {!solo && <li>Lose your connection and your seat, chips and cards are held for 5 minutes. The clock keeps running, so you may pack that hand.</li>}
+            <li>Leave during a hand and you pack. Chips already in the pot stay there.</li>
+            {!solo && <li>The host sets the limits before the first deal, and can remove players or top up their chips.</li>}
+            {!solo && PAGE && <li>The game runs on the host's device. If the host closes the page, the table closes for everyone.</li>}
+          </ul>
+          <h3 className={h}>Chips</h3>
+          <ul className={list}>
+            <li>{s.allowRebuy ? `Out of chips? Take a fresh stack of ${fmt(s.boot * s.stackX)} between hands. The leaderboard counts it against you.` : 'Rebuys are off. Out of chips means you watch, unless the host tops you up.'}</li>
+            <li>Chips are for fun only and have no value.</li>
+          </ul>
+          {!solo && <>
+            <h3 className={h}>Fair play</h3>
+            <ul className={list}>
+              <li>Nobody is shown another player's cards before a show. A side show is seen only by the two in it.</li>
+              {PAGE && <li>Cards travel encrypted to each player. The host's own browser does the dealing, so play with a host you trust.</li>}
+            </ul>
+          </>}
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+const STYLES: { id: SoundStyle; name: string; what: string }[] = [
+  { id: 'casino', name: 'Card room', what: 'Soft cards, clay chips and a wooden knock on your turn' },
+  { id: 'royal', name: 'Sitar and tabla', what: 'The same table, with plucked strings and drums' },
+];
+export function SoundSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { muted, soundStyle, volume } = useStore();
+  return (
+    <Sheet open={open} onClose={onClose} title="Sound">
+      <div className="flex flex-col gap-2.5" role="radiogroup" aria-label="Sound style">
+        {STYLES.map((x) => (
+          <button key={x.id} type="button" role="radio" aria-checked={soundStyle === x.id && !muted}
+            className={`btn w-full flex-col items-start gap-0.5 py-2.5 text-left ${soundStyle === x.id && !muted ? 'btn-gold' : 'btn-quiet'}`}
+            onClick={() => { if (muted) toggleMute(); setSound({ soundStyle: x.id }); previewSound(); }}>
+            {x.name}<span className="text-sm leading-tight font-normal opacity-85">{x.what}</span>
+          </button>
+        ))}
+        <button type="button" className={`btn w-full ${muted ? 'btn-gold' : 'btn-quiet'}`} aria-pressed={muted} onClick={toggleMute}>{muted ? 'Sound is off. Turn on' : 'Turn sound off'}</button>
+      </div>
+      <label className="mt-5 block text-mist" htmlFor="volume">Volume</label>
+      <input id="volume" type="range" min="0.1" max="1" step="0.05" value={volume} className="h-12 w-full accent-gold"
+        onChange={(e) => setSound({ volume: Number(e.target.value) })} onPointerUp={previewSound} />
     </Sheet>
   );
 }
 
 export function MenuSheet({ open, onClose, view }: { open: boolean; onClose: () => void; view: RoomView }) {
   const me = view.players.find((p) => p.id === view.youId)!;
+  const solo = useSolo();
   const cards = useStore((x) => x.cards);
   const [confirm, setConfirm] = useState<string | null>(null);
   const others = useMemo(() => view.players.filter((p) => p.id !== me.id), [view.players, me.id]);
@@ -63,7 +157,7 @@ export function MenuSheet({ open, onClose, view }: { open: boolean; onClose: () 
             <button type="button" className={`${b} btn-quiet`} onClick={done(() => act({ type: 'sitOut', value: !me.sittingOut }))}>
               {me.sittingOut ? 'Deal me in again' : 'Sit out after this hand'}
             </button>
-            {!SOLO && <button type="button" className={`${b} btn-quiet`} onClick={risky('watch', () => act({ type: 'standUp' }))}>{text('watch', 'Give up my seat and watch')}</button>}
+            {!solo && !(PAGE && me.isHost) && <button type="button" className={`${b} btn-quiet`} onClick={risky('watch', () => act({ type: 'standUp' }))}>{text('watch', 'Give up my seat and watch')}</button>}
           </>
         )}
         <button type="button" className={`${b} btn-quiet`} onClick={() => setCards(cards === 'black' ? 'ivory' : 'black')}>
@@ -74,9 +168,9 @@ export function MenuSheet({ open, onClose, view }: { open: boolean; onClose: () 
             {view.phase === 'hand' ? 'Back to lobby (between hands)' : 'Back to lobby'}
           </button>
         )}
-        <button type="button" className={`${b} btn-ruby`} onClick={risky('leave', leaveRoom)}>{text('leave', 'Leave table')}</button>
+        <button type="button" className={`${b} btn-ruby`} onClick={risky('leave', leaveRoom)}>{text('leave', PAGE && me.isHost && !solo ? 'Close the table for everyone' : 'Leave table')}</button>
       </div>
-      {!SOLO && (others.length > 0 || me.isHost) && (
+      {!solo && (others.length > 0 || me.isHost) && (
         <>
           <h3 className="font-display mt-5 mb-1 text-xl text-gilt">At the table</h3>
           {(me.isHost ? [me, ...others] : others).map((p) => (

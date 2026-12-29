@@ -183,7 +183,7 @@ export interface ServerToClient {
   chatHistory: (m: ChatMessage[]) => void;
   reaction: (r: { playerId: string; emoji: string }) => void;
   /** This connection is over: removed by the host, or the seat was opened elsewhere */
-  bye: (r: { reason: 'kicked' | 'replaced' }) => void;
+  bye: (r: { reason: 'kicked' | 'replaced' | 'closed' }) => void;
 }
 export interface ClientToServer {
   create: (p: { name: string; avatar: number }, ack: (r: Ack<Session>) => void) => void;

@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "build:solo": "vite build -c vite.solo.config.ts",
+    "build:page": "vite build -c vite.page.config.ts",
     "preview": "vite preview"
   },
   "dependencies": {

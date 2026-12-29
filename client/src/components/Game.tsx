@@ -9,25 +9,26 @@ import { ChatDrawer, ChatPanel } from './Chat';
 import { ChipStacks, Count } from './Chips';
 import { Dock } from './Dock';
 import { ChipFlights, Confetti } from './Fx';
-import { SOLO } from '../lib/mode';
+import { useSolo } from '../lib/mode';
 import { invite } from './Lobby';
 import { LeaderboardSheet } from './Leaderboard';
 import { TableFelt } from './ornaments';
 import { CardBack, PlayingCard } from './PlayingCard';
 import { Seat } from './Seat';
-import { MenuSheet, RulesSheet } from './Sheets';
+import { MenuSheet, RulesSheet, SoundSheet } from './Sheets';
 import { Icon, IconButton, ICONS } from './ui';
 
 const REASON = { 'last-standing': 'Everyone else packed', show: '', 'pot-limit': 'Pot limit reached', 'all-in': 'All in' };
 
 export function Game({ view }: { view: RoomView }) {
+  const solo = useSolo();
   const [ref, { w, h }] = useSize();
   const desktop = useMedia('(min-width: 1024px)');
   const muted = useStore((s) => s.muted);
   const unread = useStore((s) => s.unread);
   const chatPanel = useStore((s) => s.chatPanel);
   const dealtHand = useStore((s) => s.dealtHand);
-  const [sheet, setSheet] = useState<'rules' | 'menu' | 'board' | null>(null);
+  const [sheet, setSheet] = useState<'rules' | 'menu' | 'board' | 'sound' | null>(null);
 
   // Desktop shortcuts. Moves click the matching on-screen button, so a key can
   // never do something the button wouldn't.
@@ -107,14 +108,14 @@ export function Game({ view }: { view: RoomView }) {
     <div className="room flex h-full overflow-hidden" style={{ paddingTop: 'var(--safe-t)' }}>
       <main className="flex min-w-0 flex-1 flex-col">
         <header className="z-30 flex h-13 flex-none items-center gap-1 pr-1 pl-2 sm:h-14 sm:px-4">
-          {SOLO ? <span className="font-display pl-1 text-2xl text-gilt">Teen Patti</span> : <button type="button" className="btn btn-quiet gap-1.5 px-3 text-base tracking-wider" onClick={() => invite(view.code)} aria-label={`Invite friends to table ${view.code}`}>
+          {solo ? <span className="font-display pl-1 text-2xl text-gilt">Teen Patti</span> : <button type="button" className="btn btn-quiet gap-1.5 px-3 text-base tracking-wider" onClick={() => invite(view.code)} aria-label={`Invite friends to table ${view.code}`}>
             {view.code}<Icon d={ICONS.share} size={17} />
           </button>}
           <span className="ml-2 truncate text-mist max-[400px]:hidden">Hand {view.handNo}</span>
           <div className="ml-auto flex">
             <IconButton label="Leaderboard" onClick={() => setSheet('board')}><Icon d={ICONS.trophy} /></IconButton>
             <IconButton label="Hand rankings and rules" onClick={() => setSheet('rules')}><Icon d={ICONS.help} /></IconButton>
-            <IconButton label={muted ? 'Turn sound on' : 'Turn sound off'} onClick={toggleMute}><Icon d={muted ? ICONS.soundOff : ICONS.soundOn} /></IconButton>
+            <IconButton label="Sound" onClick={() => setSheet('sound')}><Icon d={muted ? ICONS.soundOff : ICONS.soundOn} /></IconButton>
             <IconButton label="Table menu" onClick={() => setSheet('menu')}><Icon d={ICONS.menu} /></IconButton>
             {desktop && !chatPanel && (
               <IconButton label={`Show chat${unread ? `, ${unread} new` : ''}`} onClick={() => setChatPanel(true)}>
@@ -187,6 +188,7 @@ export function Game({ view }: { view: RoomView }) {
 
       {desktop ? chatPanel && <ChatPanel /> : <ChatDrawer />}
       <LeaderboardSheet open={sheet === 'board'} onClose={() => setSheet(null)} view={view} />
+      <SoundSheet open={sheet === 'sound'} onClose={() => setSheet(null)} />
       <RulesSheet open={sheet === 'rules'} onClose={() => setSheet(null)} view={view} />
       <MenuSheet open={sheet === 'menu'} onClose={() => setSheet(null)} view={view} />
     </div>

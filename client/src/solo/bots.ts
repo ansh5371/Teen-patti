@@ -1,4 +1,7 @@
 import type { Action, Card, RoomView } from '../../../server/src/protocol';
+import { REACTIONS } from '../../../server/src/protocol';
+import { RuleError } from '../../../server/src/game/hand';
+import type { Room } from '../../../server/src/room';
 import { shuffledDeck } from '../../../server/src/game/cards';
 import { compareHands } from '../../../server/src/game/handRank';
 
@@ -56,4 +59,48 @@ export function decide(view: RoomView, s: Style): Action | null {
   if (l.sideShow !== null && p > 0.4 && p < 0.88 && luck < 0.4) return { type: 'sideShow', turnId };
   const raise = l.raise !== null && (p > 0.88 ? Math.random() < 0.6 : p > 0.7 ? Math.random() < s.brave * 0.35 : bluff);
   return { type: 'bet', raise, turnId };
+}
+
+/** Puts a computer player in an empty seat and plays it for as long as it sits there. */
+export function seatBot(r: Room): void {
+  const taken = new Set([...r.members.values()].map((m) => m.name));
+  const free = [...BOTS, { ...BOTS[0], name: 'Arjun' }].filter((b) => !taken.has(b.name));
+  const s = free[Math.floor(Math.random() * free.length)];
+  let done = '';
+  let id = '';
+  const later = (ms: number, fn: () => void) => setTimeout(() => {
+    if (!r.members.has(id)) return;
+    try { fn(); } catch (e) { if (!(e instanceof RuleError)) throw e; }
+  }, ms);
+
+  const onState = (view: RoomView) => {
+    id ||= view.youId;
+    const mine = view.players.find((p) => p.id === id)!;
+    if (view.phase === 'lobby') {
+      if (!mine.ready) later(300 + Math.random() * 900, () => r.act(id, { type: 'ready', ready: true }));
+      return;
+    }
+    if (view.phase === 'result') {
+      const key = `end${view.handNo}`;
+      if (done === key) return;
+      done = key;
+      if (mine.chips < view.settings.boot && view.settings.allowRebuy) later(2500, () => r.act(id, { type: 'rebuy' }));
+      if (view.result?.winners.some((w) => w.id === id) && Math.random() < 0.4) {
+        later(2400, () => r.react(id, REACTIONS[[0, 1, 5, 7][Math.floor(Math.random() * 4)]]));
+      }
+      return;
+    }
+    if (view.turn?.playerId !== id) return;
+    const key = `${view.handNo}:${view.turn.turnId}:${mine.status}`;
+    if (key === done) return;
+    done = key;
+    const dealing = view.turn.turnId === 1 ? 2200 : 0;
+    later(dealing + 900 + Math.random() * 1500, () => {
+      const move = decide(r.viewFor(id), s);
+      if (move) r.act(id, move);
+    });
+  };
+  r.join({ name: s.name, avatar: s.avatar }, {
+    send: (event, ...args) => { if (event === 'state') onState((args[0] as { view: RoomView }).view); },
+  });
 }

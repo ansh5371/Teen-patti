@@ -1,7 +1,7 @@
 import type {
   Ack, Action, GameEvent, JoinRequest, RoomView, Session,
 } from '../../../server/src/protocol';
-import { SOLO } from './mode';
+import { PAGE, SOLO_CODE } from './mode';
 import { playEvents, sound } from './sound';
 import { socket } from './socket';
 import { disk, nextId, toast, useStore } from './store';
@@ -56,10 +56,10 @@ socket.on('reaction', (r) => {
   setTimeout(() => useStore.setState((s) => ({ reactions: s.reactions.filter((x) => x.id !== id) })), 2400);
 });
 socket.on('bye', ({ reason }) => {
-  if (reason === 'kicked') forget();
-  else tab.set(null);
+  if (reason === 'replaced') tab.set(null);
+  else forget();
   exitToHome();
-  toast(reason === 'kicked' ? 'The host removed you from the table' : 'This seat was opened in another tab');
+  toast({ kicked: 'The host removed you from the table', replaced: 'This seat was opened in another tab', closed: 'The host closed the table' }[reason]);
 });
 
 /**
@@ -86,15 +86,15 @@ function forget(): void {
 
 function enter(s: Session): void {
   session = s;
-  if (SOLO) return; // nothing to come back to: the game lives in this page
+  if (s.code === SOLO_CODE || !s.token) return; // the game lives in this page, so there's nothing to come back to
   tab.set(s);
   disk.set('session', s);
-  if (location.pathname !== `/r/${s.code}`) history.replaceState(null, '', `/r/${s.code}`);
+  if (!PAGE && location.pathname !== `/r/${s.code}`) history.replaceState(null, '', `/r/${s.code}`);
 }
 function exitToHome(): void {
   session = null;
   useStore.setState({ view: null, chat: [], unread: 0, chatOpen: false, sideReveal: null });
-  if (!SOLO) history.replaceState(null, '', '/');
+  if (!PAGE) history.replaceState(null, '', '/');
 }
 
 const OFFLINE = { ok: false, code: 'BUSY', error: 'No connection. Check your internet and try again.' } as const;
@@ -106,7 +106,8 @@ async function ask<T>(p: Promise<Ack<T>>): Promise<Ack<T>> {
   }
 }
 
-export async function createRoom(): Promise<void> {
+export async function createRoom(vsComputer = false): Promise<void> {
+  useStore.setState({ vsComputer });
   const r = await ask(socket.timeout(6000).emitWithAck('create', useStore.getState().profile));
   if (r.ok) enter(r);
   else toast(r.error);

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Game } from './components/Game';
 import { Home } from './components/Home';
 import { Lobby } from './components/Lobby';
+import { PAGE } from './lib/mode';
 import { rejoin, tabSession } from './lib/net';
 import { useStore } from './lib/store';
 
@@ -13,7 +14,7 @@ export function App() {
   // Refreshing /r/CODE while holding a seat there goes straight back to it.
   const [resuming, setResuming] = useState(() => {
     const s = tabSession();
-    return !!s && location.pathname.toUpperCase() === `/R/${s.code}`;
+    return !!s && (PAGE || location.pathname.toUpperCase() === `/R/${s.code}`);
   });
   useEffect(() => {
     if (!resuming || !connected) return;

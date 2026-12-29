@@ -22,7 +22,7 @@ const oneFile: Plugin = {
     html.source = String(html.source)
       .replace(/<script type="module"[^>]*><\/script>/, '')
       .replace(/<link rel="(stylesheet|icon|modulepreload)"[^>]*>/g, '')
-      .replace('</title>', '</title><meta name="claude:search" content="Teen Patti (Indian Poker, 3-card poker) against one to five computer players, with virtual chips only. Bet blind or seen, ask for side shows, show and climb a leaderboard. A wine velvet oval table in a dark room, with black and gold cards. Works on phones and desktops.">')
+      .replace('</title>', '</title><meta name="claude:search" content="Teen Patti (Indian Poker, 3-card poker) with friends online or against computer players, with virtual chips only. One person opens a table, friends join from the list or with a code. Bet blind or seen, ask for side shows, show and climb a leaderboard. A wine velvet oval table in a dark room, with black and gold cards. Works on phones and desktops.">')
       .replace('</head>', () => `<style>${css}</style></head>`)
       .replace('</body>', () => `<script type="module">${js.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--')}</script></body>`);
   },
@@ -30,12 +30,13 @@ const oneFile: Plugin = {
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), oneFile],
-  define: { 'import.meta.env.VITE_SOLO': '"1"' },
+  define: { 'import.meta.env.VITE_PAGE': '"1"', 'import.meta.env.VITE_PAGE_URL': JSON.stringify(process.env.PAGE_URL ?? '') },
   publicDir: false,
-  build: { outDir: 'dist-solo', assetsInlineLimit: 1e6, modulePreload: false },
+  build: { outDir: 'dist-page', assetsInlineLimit: 1e6, modulePreload: false },
   resolve: {
     alias: [
       { find: /^\.\/socket$/, replacement: at('src/solo/socket.ts') },
+      { find: '../lib/bots', replacement: at('src/solo/socket.ts') },
       { find: 'node:crypto', replacement: at('src/solo/crypto.ts') },
     ],
   },

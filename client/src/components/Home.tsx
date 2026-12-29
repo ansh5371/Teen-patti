@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion';
 import { useEffect, useState } from 'react';
 import type { Card } from '../../../server/src/protocol';
-import { SOLO } from '../lib/mode';
+import { PAGE } from '../lib/mode';
 import { createRoom, joinRoom, rejoin, savedSession } from '../lib/net';
 import { disk, saveProfile, toast, useStore } from '../lib/store';
 import { Avatar, Divider } from './ornaments';
@@ -13,10 +13,13 @@ export function Home() {
   const profile = useStore((s) => s.profile);
   const connected = useStore((s) => s.connected);
   const rivals = useStore((s) => s.rivals);
-  const invited = SOLO ? '' : location.pathname.match(/^\/r\/([A-Za-z0-9]{6})\/?$/)?.[1]?.toUpperCase() ?? '';
+  const online = useStore((s) => s.online);
+  const tables = useStore((s) => s.tables);
+  // Invite links end in #ABC123 on the one-page build and /r/ABC123 on the server build.
+  const invited = (PAGE ? location.hash : location.pathname).match(/^(?:#|\/r\/)([A-Za-z0-9]{6})\/?$/)?.[1]?.toUpperCase() ?? '';
   const [code, setCode] = useState(invited);
   const [busy, setBusy] = useState(false);
-  const [saved, setSaved] = useState(() => (SOLO ? null : savedSession()));
+  const [saved, setSaved] = useState(() => (PAGE ? null : savedSession()));
   const [dealt, setDealt] = useState(false);
   useEffect(() => {
     const t = setTimeout(() => setDealt(true), 450);
@@ -38,6 +41,7 @@ export function Home() {
     await joinRoom(code);
   });
   const joining = code.length > 0;
+  const reachable = connected && (!PAGE || online === 'ready');
 
   return (
     <main className="room scroll-thin flex h-full flex-col items-center overflow-y-auto px-5 py-6 lg:flex-row lg:justify-center lg:gap-24"
@@ -58,11 +62,11 @@ export function Home() {
           Teen Patti
         </h1>
         <Divider className="mt-4 w-60" />
-        <p className="mt-2 text-center text-lg text-mist">{SOLO ? 'Three cards. Nerve does the rest.' : 'Open a table, share the code, play.'}</p>
+        <p className="mt-2 text-center text-lg text-mist">{PAGE ? 'Play your friends online, or practise against the computer.' : 'Open a table, share the code, play.'}</p>
       </div>
 
       <form className="panel mt-7 mb-auto w-full max-w-sm rounded-3xl p-5 lg:mt-auto"
-        onSubmit={(e) => { e.preventDefault(); void (joining ? join() : run(createRoom)); }}>
+        onSubmit={(e) => { e.preventDefault(); void (joining ? join() : reachable && run(() => createRoom())); }}>
         {saved && (
           <button type="button" className="btn btn-onyx mb-5 w-full" disabled={busy || !connected}
             onClick={async () => {
@@ -79,7 +83,7 @@ export function Home() {
         <label className="mb-1 block text-mist" htmlFor="name">Your name</label>
         <div className="flex items-center gap-3">
           <Avatar name={profile.name || '?'} avatar={profile.avatar} size={56} />
-          <input id="name" className="field" maxLength={14} autoComplete="nickname" placeholder={SOLO ? 'Your name' : 'What friends call you'}
+          <input id="name" className="field" maxLength={14} autoComplete="nickname" placeholder="What friends call you"
             value={profile.name} onChange={(e) => saveProfile({ name: e.target.value })} />
         </div>
         <div className="mt-3 grid grid-cols-8 gap-1" role="radiogroup" aria-label="Avatar colour">
@@ -92,28 +96,47 @@ export function Home() {
           ))}
         </div>
 
-        {SOLO && (
-          <fieldset className="mt-5">
-            <legend className="mb-1 text-mist">Computer players</legend>
-            <div className="flex gap-2">
-              {[1, 2, 3, 4, 5].map((n) => (
-                <button key={n} type="button" aria-pressed={rivals === n} className={`btn flex-1 px-0 ${rivals === n ? 'btn-gold' : 'btn-quiet'}`}
-                  onClick={() => { useStore.setState({ rivals: n }); disk.set('rivals', n); }}>{n}</button>
-              ))}
-            </div>
-          </fieldset>
-        )}
-        <button type="button" className={`btn mt-5 w-full text-lg ${joining ? 'btn-quiet' : 'btn-gold'}`} disabled={busy || !connected}
-          onClick={() => run(createRoom)}>
-          {SOLO ? 'Deal me in' : 'Open a new table'}
+        <button type="button" className={`btn mt-5 w-full text-lg ${joining ? 'btn-quiet' : 'btn-gold'}`} disabled={busy || !reachable}
+          onClick={() => run(() => createRoom())}>
+          {PAGE ? 'Open a table for friends' : 'Open a new table'}
         </button>
-        {!SOLO && <><label className="mt-5 mb-1 block text-mist" htmlFor="code">{invited ? 'You were invited to table' : 'Or join with a code'}</label>
+        {PAGE && online === 'checking' && <p className="mt-2 text-sm text-mist" role="status">Connecting to online play…</p>}
+        {PAGE && online === 'off' && (
+          <p className="mt-2 text-sm leading-snug text-mist" role="status">
+            Online play isn't available to you here. Sign in to Claude, and ask the page's owner to invite you by email from Share. The computer players below work for everyone.
+          </p>
+        )}
+        {tables.length > 0 && (
+          <div className="mt-5">
+            <h2 className="mb-1 text-mist">Open tables</h2>
+            {tables.map((t) => (
+              <div key={t.code} className="flex min-h-14 items-center gap-3 border-t border-gold/20 first-of-type:border-0">
+                <div className="min-w-0 flex-1 leading-tight"><div className="truncate text-lg font-semibold">{t.host}'s table</div><div className="text-sm text-mist">{Math.min(6, t.seats)} of 6 seated</div></div>
+                <button type="button" className="btn btn-gold" disabled={busy} onClick={() => run(() => joinRoom(t.code))}>Join</button>
+              </div>
+            ))}
+          </div>
+        )}
+        <label className="mt-5 mb-1 block text-mist" htmlFor="code">{invited ? 'You were invited to table' : 'Or join with a code'}</label>
         <div className="flex gap-2">
           <input id="code" className="field font-bold tracking-[0.22em] uppercase placeholder:font-normal placeholder:tracking-normal placeholder:normal-case"
             maxLength={6} autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="6 characters"
             value={code} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} />
-          <button type="button" onClick={join} className={`btn ${joining ? 'btn-gold' : 'btn-onyx'}`} disabled={busy || !connected}>Join</button>
-        </div></>}
+          <button type="button" onClick={join} className={`btn ${joining ? 'btn-gold' : 'btn-onyx'}`} disabled={busy || !reachable}>Join</button>
+        </div>
+        {PAGE && (
+          <fieldset className="mt-6 border-t border-gold/30 pt-4">
+            <legend className="sr-only">Play the computer</legend>
+            <div className="mb-1 text-mist">Or play this many computer players</div>
+            <div className="flex gap-2">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <button key={n} type="button" aria-pressed={rivals === n} className={`btn flex-1 px-0 ${rivals === n ? 'bg-gold/30 text-gilt ring-2 ring-gold' : 'btn-quiet'}`}
+                  onClick={() => { useStore.setState({ rivals: n }); disk.set('rivals', n); }}>{n}</button>
+              ))}
+              <button type="button" className="btn btn-onyx" disabled={busy} onClick={() => run(() => createRoom(true))}>Deal</button>
+            </div>
+          </fieldset>
+        )}
         {!connected && <p className="mt-3 text-center text-mist" role="status">Connecting to the server…</p>}
         <p className="mt-4 text-center text-sm text-mist">Virtual chips only, for fun.</p>
       </form>

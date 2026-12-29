@@ -1,5 +1,5 @@
 import type { BoardRow, HandRecord, RoomView } from '../../../server/src/protocol';
-import { SOLO } from '../lib/mode';
+import { SOLO_CODE } from '../lib/mode';
 import { fmt } from '../lib/hooks';
 import { toast } from '../lib/store';
 import { Avatar } from './ornaments';
@@ -16,7 +16,7 @@ function summary(view: RoomView): string {
   const big = [...rows].sort((a, b) => b.biggestPot - a.biggestPot)[0];
   const run = [...rows].sort((a, b) => b.bestStreak - a.bestStreak)[0];
   return [
-    SOLO ? '♠ Teen Patti' : `♠ Teen Patti, table ${view.code}`,
+    view.code === SOLO_CODE ? '♠ Teen Patti' : `♠ Teen Patti, table ${view.code}`,
     ...rows.map((r, i) => `${i + 1}. ${r.name}  ${signed(r.net)}  (won ${r.won} of ${r.played}${r.topUps ? `, ${plural(r.topUps, 'top-up')}` : ''})`),
     big?.biggestPot ? `Biggest pot: ${big.name}, ${fmt(big.biggestPot)}` : '',
     run?.bestStreak > 1 ? `Best streak: ${run.name}, ${run.bestStreak} in a row` : '',

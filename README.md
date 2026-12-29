@@ -63,6 +63,15 @@ Hands, best first: trail, pure sequence, sequence, colour, pair, high card. A-K-
 - **Clock:** 20 seconds a turn by default, and 15 to answer a side show. When it runs out you pack, or decline the side show. Miss two turns in a row and you sit out until you tap "I'm back".
 - **Dropped connection:** your seat, chips and cards are held for 5 minutes and you're put straight back. The host role passes on after 20 seconds.
 
+## The one-page build
+
+`build:page` makes a single HTML file for hosting as a Claude artifact with the `room` capability (`{"topics": {"deal": "interact"}}`). There's no server: the same `Room` class runs in the browser of whoever opens the table, and friends connect through the page's live room.
+
+- `client/src/solo/live.ts` repeats dropped messages and keeps them in order.
+- `client/src/solo/wire.ts` encrypts what each player is sent, because the live room delivers every message to everyone.
+- The host's own browser holds all the cards, so a technical host could look. The server version has no such gap.
+- If the host closes the page, the table ends.
+
 ## Leaderboard
 
 The trophy icon shows everyone's net result, win rate, top-ups, biggest pot and streak, plus the last 20 hands. *Copy scoreboard* gives you plain text for the group chat. Net is chips minus everything a player was given, so topping up never improves a score. The host can top up a player from the table menu once they're out of the hand, or reset all chips and scores in the lobby.
@@ -84,7 +93,7 @@ The server shuffles (with a cryptographic RNG), deals and decides everything. Ea
 ```bash
 npm install       # once, for the dev runner
 npm run dev       # client on :5173, server on :3001, both reload on save
-npm --prefix client run build:solo   # one-file version against computer players, no server
+PAGE_URL=https://… npm --prefix client run build:page   # one-file build, see below
 npm test          # hand rankings, betting rules, live-socket tests
 ```
 
